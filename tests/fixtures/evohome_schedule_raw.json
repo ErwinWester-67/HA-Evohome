@@ -1,0 +1,93 @@
+[
+  {
+    "day_of_week": "monday",
+    "switchpoints": [
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "01:00:00"
+      },
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "23:00:00"
+      }
+    ]
+  },
+  {
+    "day_of_week": "tuesday",
+    "switchpoints": [
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "01:00:00"
+      },
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "23:00:00"
+      }
+    ]
+  },
+  {
+    "day_of_week": "wednesday",
+    "switchpoints": [
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "01:00:00"
+      },
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "23:00:00"
+      }
+    ]
+  },
+  {
+    "day_of_week": "thursday",
+    "switchpoints": [
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "01:00:00"
+      },
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "23:00:00"
+      }
+    ]
+  },
+  {
+    "day_of_week": "friday",
+    "switchpoints": [
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "01:00:00"
+      },
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "23:00:00"
+      }
+    ]
+  },
+  {
+    "day_of_week": "saturday",
+    "switchpoints": [
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "01:00:00"
+      },
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "23:00:00"
+      }
+    ]
+  },
+  {
+    "day_of_week": "sunday",
+    "switchpoints": [
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "01:00:00"
+      },
+      {
+        "heat_setpoint": 15.0,
+        "time_of_day": "23:00:00"
+      }
+    ]
+  }
+]

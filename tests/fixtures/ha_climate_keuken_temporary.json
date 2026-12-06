@@ -1,0 +1,42 @@
+{
+  "entity_id": "climate.keuken",
+  "state": "heat",
+  "attributes": {
+    "hvac_modes": [
+      "off",
+      "heat"
+    ],
+    "min_temp": 5,
+    "max_temp": 35,
+    "preset_modes": [
+      "none",
+      "temporary",
+      "permanent"
+    ],
+    "current_temperature": 17.7,
+    "temperature_unit": "°C",
+    "temperature": 21,
+    "preset_mode": "temporary",
+    "status": {
+      "activeFaults": [],
+      "setpoints": {
+        "this_sp_from": "2026-12-05T22:00:00+01:00",
+        "this_sp_temp": 15,
+        "next_sp_from": "2026-12-06T22:00:00+01:00",
+        "next_sp_temp": 15
+      },
+      "zone_id": "7850499",
+      "setpoint_status": {
+        "target_heat_temperature": 21,
+        "setpoint_mode": "TemporaryOverride",
+        "until": "2026-12-06T22:00:00+01:00"
+      },
+      "temperature_status": {
+        "temperature": 18,
+        "is_available": true
+      }
+    },
+    "friendly_name": "Keuken",
+    "supported_features": 401
+  }
+}

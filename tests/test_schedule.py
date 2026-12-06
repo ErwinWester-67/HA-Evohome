@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -234,6 +235,32 @@ class ValidateTest(unittest.TestCase):
     def test_output_of_get_can_be_written_back(self):
         self.assertEqual(
             schedule.validate(ZONE_WEEK, dhw=False, current=ZONE_WEEK), ZONE_WEEK
+        )
+
+
+class RealFormatTest(unittest.TestCase):
+    """The format evohome-async 3.1.0 returned for a real zone (2026-12-06)."""
+
+    def setUp(self):
+        path = Path(__file__).resolve().parent / "fixtures" / "evohome_schedule_raw.json"
+        self.raw = json.loads(path.read_text(encoding="utf-8"))
+
+    def test_read(self):
+        readable = schedule.from_api(self.raw, dhw=False)
+        self.assertEqual(
+            readable["monday"],
+            [{"time": "01:00", "temperature": 15.0}, {"time": "23:00", "temperature": 15.0}],
+        )
+        self.assertEqual(list(readable), list(DAYS))
+
+    def test_read_validate_write_round_trip(self):
+        readable = schedule.from_api(self.raw, dhw=False)
+        checked = schedule.validate(readable, dhw=False)
+        written = schedule.to_api(checked, dhw=False)
+        # evohome-async accepts "Monday" and "monday" alike (both become "Monday").
+        self.assertEqual(
+            [{**day, "day_of_week": day["day_of_week"].lower()} for day in written],
+            self.raw,
         )
 
 

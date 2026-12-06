@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import getpass
+import json
 from pathlib import Path
 import sys
 
@@ -47,6 +48,8 @@ async def main() -> int:
     username = input("E-mailadres van Total Connect Comfort: ").strip()
     password = getpass.getpass("Wachtwoord (wordt niet getoond): ")
     with_schedules = input("Ook de programma's tonen? [J/n]: ").strip().lower() != "n"
+    raw_shown = False
+    odd_times: list[str] = []
 
     async with aiohttp.ClientSession() as session:
         client = evo.EvohomeClient(MemoryTokens(username, password, session))
@@ -86,7 +89,25 @@ async def main() -> int:
                         except evo.EvohomeError as err:
                             print(f"      Programma ophalen mislukt: {type(err).__name__}")
                             continue
-                        show(schedule.from_api(days or [], dhw=dhw), dhw)
+                        if not raw_shown and not dhw:
+                            # Once: the schedule exactly as evohome-async returns
+                            # it, to pin down the data format (keys, time format).
+                            raw_shown = True
+                            print("      Ruw formaat (evohome-async):")
+                            print(json.dumps(days, indent=2, default=str))
+                        readable = schedule.from_api(days or [], dhw=dhw)
+                        show(readable, dhw)
+                        odd_times += [
+                            f"{child.name} {day} {p['time']}"
+                            for day in schedule.DAYS
+                            for p in readable[day]
+                            if int(p["time"][3:5]) % schedule.STEP_MINUTES
+                        ]
+    if with_schedules:
+        if odd_times:
+            print("\nTijden die niet op 10 minuten vallen: " + "; ".join(odd_times))
+        else:
+            print("\nAlle tijden vallen op een veelvoud van 10 minuten.")
     print("\nKlaar. Er is niets gewijzigd of opgeslagen.")
     return 0
 
