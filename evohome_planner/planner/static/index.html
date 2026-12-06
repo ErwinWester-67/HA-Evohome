@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evohome Planner</title>
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+<header>
+  <h1>Evohome Planner <span id="version" class="muted"></span></h1>
+  <div class="header-actions">
+    <span id="live" class="live off" title="Automatisch bijwerken">● offline</span>
+    <button id="refresh" class="secondary" title="Gegevens opnieuw laden">↻ Verversen</button>
+  </div>
+</header>
+
+<nav id="tabs">
+  <a href="#overzicht" data-tab="overzicht">Overzicht</a>
+  <a href="#schemas" data-tab="schemas">Schema's</a>
+  <a href="#backups" data-tab="backups">Back-ups</a>
+  <a href="#instellingen" data-tab="instellingen">Instellingen</a>
+</nav>
+
+<main>
+  <div id="banners"></div>
+
+  <section id="tab-overzicht" class="tab">
+    <div class="card">
+      <h2>Zones</h2>
+      <div id="zones"></div>
+      <p class="muted small">Een wijziging aan een knop of in de evohome-app is hier pas na enkele minuten
+        (tot ongeveer 6) te zien: Home Assistant haalt de stand eens per 5 minuten op bij Honeywell.</p>
+    </div>
+    <div class="card">
+      <h2>Activiteit</h2>
+      <div id="activity"></div>
+    </div>
+  </section>
+
+  <section id="tab-schemas" class="tab" hidden>
+    <div id="schedule-message"></div>
+    <div class="card">
+      <div class="row space">
+        <h2>Weekschema</h2>
+        <div class="row">
+          <span id="fetched" class="muted small"></span>
+          <button id="reload-schedules" class="secondary small">Opnieuw ophalen</button>
+        </div>
+      </div>
+      <div id="zone-picker" class="chips"></div>
+      <div id="week"></div>
+      <div class="row wrap">
+        <button id="copy-zone" class="secondary">Deze zone kopiëren naar…</button>
+        <button id="reset-zone" class="secondary">Wijzigingen van deze zone weggooien</button>
+      </div>
+      <p class="muted small">Sleep een bolletje om de tijd te verschuiven (stappen van 10 minuten), of tik op een dag
+        om tijden en temperaturen exact in te typen. Hoogstens 6 schakelmomenten per dag.</p>
+    </div>
+  </section>
+
+  <section id="tab-backups" class="tab" hidden>
+    <div class="card">
+      <h2>Back-ups</h2>
+      <p class="muted small">Voor elke schrijfactie maakt de app een back-up van alle zones. De nieuwste 50 blijven bewaard.</p>
+      <div id="backup-list"></div>
+    </div>
+  </section>
+
+  <section id="tab-instellingen" class="tab" hidden>
+    <div class="card">
+      <h2>Terugvallen naar het schema</h2>
+      <p>Een handmatige wijziging (knop, thermostaat, evohome-app) valt na de ingestelde tijd terug naar het schema.</p>
+      <div id="dry-run"></div>
+      <div class="row wrap">
+        <label for="default-minutes">Standaardduur</label>
+        <select id="default-minutes"></select>
+        <span id="default-source" class="muted small"></span>
+      </div>
+      <p class="muted small">Een nieuwe duur geldt alleen voor nieuwe wijzigingen; lopende overrides blijven staan.</p>
+      <h3>Per zone</h3>
+      <div id="zone-settings"></div>
+    </div>
+    <div class="card">
+      <h2>Verbindingen</h2>
+      <div id="connections"></div>
+    </div>
+  </section>
+</main>
+
+<div id="changes-bar" hidden>
+  <span id="changes-text"></span>
+  <div class="row">
+    <button id="discard-all" class="secondary">Weggooien</button>
+    <button id="preview">Voorvertoning</button>
+  </div>
+</div>
+
+<dialog id="dialog">
+  <form method="dialog" id="dialog-form">
+    <h2 id="dialog-title"></h2>
+    <div id="dialog-body"></div>
+    <div class="row end" id="dialog-buttons"></div>
+  </form>
+</dialog>
+
+<div id="toast" hidden></div>
+
+<script src="static/app.js"></script>
+</body>
+</html>

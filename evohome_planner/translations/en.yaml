@@ -1,10 +1,16 @@
 configuration:
   username:
     name: Email address
-    description: Email address of your Total Connect Comfort account (as in the evohome app).
+    description: >-
+      Email address of your Total Connect Comfort account (as in the evohome app).
+      Needed to read and change weekly schedules and for backups. May be left
+      empty: then only the fall-back of manual changes works.
+      After a change: Save and restart the app.
   password:
     name: Password
-    description: Password of your Total Connect Comfort account.
+    description: >-
+      Password of your Total Connect Comfort account. Only stored in Home Assistant
+      and only sent to Honeywell.
   default_duration:
     name: Default duration of a manual change
     description: >-

@@ -1,5 +1,5 @@
 name: Evohome Planner
-version: "0.2.0"
+version: "0.3.0"
 slug: evohome_planner
 description: >-
   Weekschema's van evohome bewerken en handmatige wijzigingen na een
@@ -17,11 +17,15 @@ ingress_port: 8099
 panel_icon: mdi:radiator
 panel_title: Evohome
 homeassistant_api: true
+# username/password are optional (empty = schedules unavailable) but listed
+# here with an empty value, so Home Assistant always shows the fields.
 options:
+  username: ""
+  password: ""
   default_duration: 3h
   log_level: info
 schema:
-  username: email?
+  username: str?
   password: password?
   default_duration: list(30m|1h|2h|3h|4h)
   log_level: list(debug|info|warning|error)

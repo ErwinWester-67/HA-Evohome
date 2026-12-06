@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
@@ -64,6 +65,7 @@ class ZoneState:
     until: datetime | None
     target: float | None
     available: bool = True
+    current: float | None = None  # measured temperature (display only)
 
 
 @dataclass(frozen=True)
@@ -88,6 +90,13 @@ def _parse_time(value: Any) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
+def _float(value: Any) -> float | None:
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
 def zone_state(state: dict[str, Any]) -> ZoneState | None:
     """Read what the guard needs from a Home Assistant state (see DOCS.md)."""
     zone = evohome_zone(state)
@@ -97,10 +106,7 @@ def zone_state(state: dict[str, Any]) -> ZoneState | None:
     status = attributes.get("status") if isinstance(attributes.get("status"), dict) else attributes
     setpoint = status.get("setpoint_status") or {}
     target = attributes.get("temperature", setpoint.get("target_heat_temperature"))
-    try:
-        target = float(target) if target is not None else None
-    except (TypeError, ValueError):
-        target = None
+    target = _float(target)
     return ZoneState(
         zone_id=zone.zone_id,
         name=zone.name,
@@ -109,6 +115,7 @@ def zone_state(state: dict[str, Any]) -> ZoneState | None:
         until=_parse_time(setpoint.get("until")),
         target=target,
         available=state.get("state") not in ("unavailable", "unknown", None),
+        current=_float(attributes.get("current_temperature")),
     )
 
 
@@ -170,6 +177,7 @@ class Guard:
     _corrections: dict[str, deque[datetime]] = field(default_factory=dict)
     _last_key: dict[str, tuple] = field(default_factory=dict)
     _lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    on_change: Callable[[], None] | None = None  # e.g. push to open pages
 
     @staticmethod
     def now() -> datetime:
@@ -209,7 +217,17 @@ class Guard:
 
     async def evaluate(self, zone: ZoneState) -> None:
         async with self._lock:
+            before = (self.zones.get(zone.zone_id), self.decisions.get(zone.zone_id), len(self.activity),
+                      self.activity[0] if self.activity else None)
             await self._evaluate(zone)
+            after = (self.zones.get(zone.zone_id), self.decisions.get(zone.zone_id), len(self.activity),
+                     self.activity[0] if self.activity else None)
+        if before != after:
+            self.changed()
+
+    def changed(self) -> None:
+        if self.on_change:
+            self.on_change()
 
     async def _evaluate(self, zone: ZoneState) -> None:
         now = self.now()

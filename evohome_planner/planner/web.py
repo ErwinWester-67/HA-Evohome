@@ -1,33 +1,69 @@
 """Web server behind Home Assistant ingress.
 
-Only the Supervisor (ingress) may connect. All links are relative, because
-ingress serves the page under /api/hassio_ingress/<token>/.
+Only the Supervisor (ingress) may connect. The page (static/) talks to the
+JSON API below with relative URLs, because ingress serves everything under
+/api/hassio_ingress/<token>/. Open pages get a push over /ws when something
+changes.
 """
 
 from __future__ import annotations
 
-from datetime import datetime
-from html import escape
+from datetime import datetime, timedelta
 import logging
 import os
+from pathlib import Path
+import re
 
 from aiohttp import web
 
+from . import backups
+from .evohome import Evohome, EvohomeUnavailable
 from .guard import Action, Guard, format_minutes
 from .ha import HomeAssistant
-from .options import Options
-from .store import DEFAULT, DEFAULT_CHOICES, OFF, ZONE_CHOICES, Store
+from .proposals import Change, Proposals
+from .push import Push
+from .schedule import DAY_NAMES_NL, ScheduleError, validate
+from .store import DEFAULT_CHOICES, ZONE_CHOICES, Store
 
 _LOGGER = logging.getLogger(__name__)
 
 INGRESS_IP = "172.30.32.2"
 PORT = 8099
+STATIC = Path(__file__).resolve().parent / "static"
+MANUAL_REFRESH_GAP = timedelta(minutes=2)
 
 HA_KEY = web.AppKey("ha", HomeAssistant)
-OPTIONS_KEY = web.AppKey("options", Options)
 VERSION_KEY = web.AppKey("version", str)
 STORE_KEY = web.AppKey("store", Store)
 GUARD_KEY = web.AppKey("guard", Guard)
+EVOHOME_KEY = web.AppKey("evohome", Evohome)
+PROPOSALS_KEY = web.AppKey("proposals", Proposals)
+PUSH_KEY = web.AppKey("push", Push)
+LAST_REFRESH_KEY = web.AppKey("last_refresh", dict)
+
+ERRORS_NL = {
+    "not_a_schedule": "Geen geldig schema.",
+    "unknown_day": "Onbekende dag: {day}.",
+    "missing_day": "Dag ontbreekt: {day}.",
+    "no_switchpoints": "{day}: minstens één schakelmoment nodig.",
+    "too_many_switchpoints": "{day}: hoogstens {max} schakelmomenten.",
+    "invalid_switchpoint": "{day}: onvolledig schakelmoment.",
+    "invalid_time": "{day}: ongeldige tijd {time} (stappen van 10 minuten).",
+    "invalid_temperature": "{day} {time}: temperatuur moet tussen {min} en {max} °C liggen, in stappen van 0,5.",
+    "invalid_state": "{day} {time}: warm water moet aan of uit zijn.",
+    "times_not_ascending": "{day}: tijden moeten oplopen en mogen niet dubbel voorkomen.",
+}
+
+
+def error_nl(err: ScheduleError) -> str:
+    template = ERRORS_NL.get(err.key, err.key)
+    values = dict(err.placeholders)
+    if "day" in values:
+        values["day"] = DAY_NAMES_NL.get(values["day"].lower(), values["day"])
+    try:
+        return template.format(**values)
+    except KeyError:
+        return template
 
 
 def allowed_ips() -> set[str]:
@@ -45,217 +81,304 @@ async def only_ingress(request: web.Request, handler):
     return await handler(request)
 
 
-STYLE = """
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 12px;
-         background: #f5f6f8; color: #1f2a3c; }
-  main { max-width: 860px; margin: 0 auto; }
-  h1 { font-size: 1.5rem; margin: 8px 0 16px; }
-  h2 { font-size: 1.15rem; margin: 0 0 12px; }
-  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px;
-          box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #eee; vertical-align: top; }
-  .ok { color: #1b7f3b; } .bad { color: #b3261e; } .muted { color: #667; font-size: .9em; }
-  .warn { color: #a15c00; }
-  .banner { background: #fff4d6; border: 1px solid #f0c36d; border-radius: 12px;
-            padding: 12px 16px; margin-bottom: 16px; }
-  select, button { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid #c4c9d2;
-                   background: #fff; color: inherit; }
-  button { background: #2b5cad; color: #fff; border: 0; cursor: pointer; }
-  button.secondary { background: #e3e7ee; color: #1f2a3c; }
-  form.inline { display: inline; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  @media (prefers-color-scheme: dark) {
-    body { background: #111418; color: #e6e9ef; }
-    .card { background: #1c2027; box-shadow: none; }
-    th, td { border-color: #2a2f38; } .muted { color: #9aa3b2; }
-    .banner { background: #3a2f14; border-color: #6b5420; }
-    select { background: #111418; border-color: #3a404b; }
-    button.secondary { background: #2a2f38; color: #e6e9ef; }
-  }
-"""
-
-MODE_NL = {
-    "FollowSchedule": "volgt schema",
-    "TemporaryOverride": "tijdelijk aangepast",
-    "PermanentOverride": "permanent aangepast",
-}
+def bad(message: str, status: int = 400) -> web.Response:
+    return web.json_response({"error": message}, status=status)
 
 
-def choice_label(choice) -> str:
-    if choice == DEFAULT:
-        return "standaard"
-    if choice == OFF:
-        return "uit (niet bewaken)"
-    return format_minutes(int(choice))
+# --- page ---------------------------------------------------------------
 
 
-def parse_choice(value: str):
-    if value in (DEFAULT, OFF):
-        return value
-    return int(value)
+async def index(request: web.Request) -> web.FileResponse:
+    return web.FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
 
-def page(title: str, body: str) -> web.Response:
-    html = (
-        '<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{escape(title)}</title><style>{STYLE}</style></head>"
-        f"<body><main>{body}</main></body></html>"
-    )
-    return web.Response(text=html, content_type="text/html")
+# --- state and settings -------------------------------------------------
 
 
-async def index(request: web.Request) -> web.Response:
+def _zone_note(store: Store, guard: Guard, zone_id: str) -> dict:
+    decision = guard.decisions.get(zone_id)
+    action = decision.action if decision else None
+    if action is Action.OWN and store.own_override(zone_id):
+        return {"kind": "ok", "text": "door de bewaker gezet"}
+    if action is Action.SET and store.dry_run:
+        return {"kind": "warn", "text": f"zou {format_minutes(decision.minutes)} zetten"}
+    if action is Action.OFF:
+        return {"kind": "muted", "text": "niet bewaakt"}
+    if action is Action.LIMIT:
+        return {"kind": "bad", "text": "te vaak gecorrigeerd, wacht"}
+    if action is Action.WAIT:
+        return {"kind": "muted", "text": "wacht op bevestiging"}
+    return {"kind": "", "text": ""}
+
+
+async def api_state(request: web.Request) -> web.Response:
     ha = request.app[HA_KEY]
     store = request.app[STORE_KEY]
     guard = request.app[GUARD_KEY]
+    evohome = request.app[EVOHOME_KEY]
 
-    def when(moment: datetime | None) -> str:
-        if moment is None:
-            return ""
-        local = ha.local(moment)
-        today = ha.local(guard.now()).date()
-        return f"{local:%H:%M}" if local.date() == today else f"{local:%d-%m %H:%M}"
+    def iso(moment: datetime | None) -> str | None:
+        return ha.local(moment).isoformat(timespec="seconds") if moment else None
 
-    parts = [f'<h1>Evohome Planner <span class="muted">{escape(request.app[VERSION_KEY])}</span></h1>']
-
-    if store.dry_run:
-        parts.append(
-            '<div class="banner"><b>Proefstand staat aan.</b> De bewaker kijkt mee en schrijft '
-            "hieronder wat hij zou doen, maar wijzigt niets. "
-            '<form class="inline" method="post" action="settings">'
-            '<input type="hidden" name="dry_run" value="0">'
-            "<button>Proefstand uitzetten</button></form></div>"
-        )
-
-    if ha.connected.is_set():
-        ha_status = f'<span class="ok">verbonden</span> (versie {escape(ha.version or "?")})'
-    else:
-        ha_status = f'<span class="bad">niet verbonden</span> – {escape(ha.last_error or "bezig met verbinden")}'
-
-    # Zones
-    rows = []
-    for zone in sorted(guard.zones.values(), key=lambda z: z.name.lower()):
-        decision = guard.decisions.get(zone.zone_id)
-        own = store.own_override(zone.zone_id)
-        if zone.mode == "FollowSchedule":
-            state = MODE_NL[zone.mode]
-        else:
-            state = MODE_NL.get(zone.mode or "", zone.mode or "?")
-            state += f" tot {when(zone.until)}" if zone.until else " (geen eindtijd)"
-        if decision and decision.action is Action.OWN and own:
-            note = '<span class="ok">door de bewaker gezet</span>'
-        elif decision and decision.action is Action.SET and store.dry_run:
-            note = f'<span class="warn">zou {format_minutes(decision.minutes)} zetten</span>'
-        elif decision and decision.action is Action.OFF:
-            note = '<span class="muted">niet bewaakt</span>'
-        elif decision and decision.action is Action.LIMIT:
-            note = '<span class="bad">te vaak gecorrigeerd, wacht</span>'
-        elif decision and decision.action is Action.WAIT:
-            note = '<span class="muted">wacht op bevestiging</span>'
-        else:
-            note = ""
-        options = "".join(
-            f'<option value="{c}"{" selected" if c == store.zone_choice(zone.zone_id) else ""}>'
-            f"{escape(choice_label(c))}</option>"
-            for c in ZONE_CHOICES
-        )
-        target = f"{zone.target:g} °C" if zone.target is not None else "?"
-        rows.append(
-            "<tr>"
-            f"<td>{escape(zone.name)}<br><span class='muted'>{escape(zone.entity_id)}</span></td>"
-            f"<td>{target}</td>"
-            f"<td>{escape(state)}<br>{note}</td>"
-            '<td><form method="post" action="settings" class="row">'
-            f'<input type="hidden" name="zone" value="{escape(zone.zone_id)}">'
-            f'<select name="choice" onchange="this.form.submit()">{options}</select>'
-            "<noscript><button>Opslaan</button></noscript></form></td>"
-            "</tr>"
-        )
-    zones_html = (
-        "<table><tr><th>Zone</th><th>Doel</th><th>Stand</th><th>Terugvallen na</th></tr>"
-        + "".join(rows)
-        + "</table>"
-        if rows
-        else '<p class="muted">Nog geen evohome-zones ontvangen van Home Assistant.</p>'
-    )
-    parts.append(f'<div class="card"><h2>Zones</h2>{zones_html}</div>')
-
-    # Settings
-    default_options = "".join(
-        f'<option value="{m}"{" selected" if m == store.default_minutes else ""}>{format_minutes(m)}</option>'
-        for m in DEFAULT_CHOICES
-    )
-    source = "uit de app-opties" if store.default_from_option else "hier ingesteld"
-    dry = (
-        '<input type="hidden" name="dry_run" value="0"><button class="secondary">Proefstand uitzetten</button>'
-        if store.dry_run
-        else '<input type="hidden" name="dry_run" value="1"><button class="secondary">Proefstand aanzetten</button>'
-    )
-    parts.append(
-        '<div class="card"><h2>Instellingen</h2>'
-        '<form method="post" action="settings" class="row">'
-        "<label>Standaardduur handmatige wijziging "
-        f'<select name="default" onchange="this.form.submit()">{default_options}</select></label>'
-        f'<span class="muted">({source})</span>'
-        "<noscript><button>Opslaan</button></noscript></form>"
-        '<p class="muted">Een nieuwe duur geldt alleen voor nieuwe wijzigingen; lopende overrides blijven staan.</p>'
-        f'<form method="post" action="settings" class="row">{dry}</form>'
-        f'<p class="muted">Home Assistant: {ha_status}</p></div>'
+    zones = [
+        {
+            "zone_id": z.zone_id,
+            "name": z.name,
+            "entity_id": z.entity_id,
+            "mode": z.mode,
+            "until": iso(z.until),
+            "target": z.target,
+            "current": z.current,
+            "choice": store.zone_choice(z.zone_id),
+            "note": _zone_note(store, guard, z.zone_id),
+        }
+        for z in sorted(guard.zones.values(), key=lambda z: z.name.lower())
+    ]
+    return web.json_response(
+        {
+            "version": request.app[VERSION_KEY],
+            "now": iso(guard.now()),
+            "ha": {"connected": ha.connected.is_set(), "version": ha.version, "error": ha.last_error},
+            "evohome": {
+                "configured": evohome.configured,
+                "error": evohome.error,
+                "blocked_until": iso(evohome.blocked_until),
+            },
+            "settings": {
+                "dry_run": store.dry_run,
+                "default_minutes": store.default_minutes,
+                "default_from_option": store.default_from_option,
+                "default_choices": list(DEFAULT_CHOICES),
+                "zone_choices": list(ZONE_CHOICES),
+            },
+            "zones": zones,
+            "activity": [
+                {"time": iso(a.time), "zone": a.zone, "text": a.text, "level": a.level}
+                for a in list(guard.activity)[:50]
+            ],
+        }
     )
 
-    # Activity
-    items = "".join(
-        f"<tr><td class='muted'>{when(item.time)}</td><td>{escape(item.zone)}</td>"
-        f"<td class='{'warn' if item.level == 'warning' else ''}'>{escape(item.text)}</td></tr>"
-        for item in list(guard.activity)[:30]
-    )
-    parts.append(
-        '<div class="card"><h2>Activiteit</h2>'
-        + (f"<table>{items}</table>" if items else '<p class="muted">Nog niets gebeurd sinds de start.</p>')
-        + "</div>"
-    )
-    return page("Evohome Planner", "".join(parts))
 
-
-async def settings(request: web.Request) -> web.Response:
+async def api_settings(request: web.Request) -> web.Response:
     store = request.app[STORE_KEY]
     guard = request.app[GUARD_KEY]
-    form = await request.post()
     try:
-        if "dry_run" in form:
-            store.set_dry_run(form["dry_run"] == "1")
+        body = await request.json()
+    except ValueError:
+        return bad("Ongeldige invoer.")
+    try:
+        if "dry_run" in body:
+            store.set_dry_run(bool(body["dry_run"]))
             _LOGGER.info("Proefstand %s", "aan" if store.dry_run else "uit")
-        if "default" in form:
-            store.set_default_minutes(int(form["default"]))
+        if "default_minutes" in body:
+            store.set_default_minutes(int(body["default_minutes"]))
             _LOGGER.info("Standaardduur: %s min", store.default_minutes)
-        if "zone" in form and "choice" in form:
-            zone_id = str(form["zone"])
+        if "zone_id" in body:
+            zone_id = str(body["zone_id"])
             if zone_id not in guard.zones:
-                raise ValueError("onbekende zone")
-            store.set_zone_choice(zone_id, parse_choice(str(form["choice"])))
+                return bad("Onbekende zone.")
+            choice = body.get("choice")
+            store.set_zone_choice(zone_id, choice if choice in ("default", "off") else int(choice))
             _LOGGER.info("Zone %s: %s", guard.zones[zone_id].name, store.zone_choice(zone_id))
-    except ValueError as err:
-        raise web.HTTPBadRequest(text=f"Ongeldige invoer: {err}") from err
-    # Apply the new settings to the current states right away.
+    except (TypeError, ValueError) as err:
+        return bad(f"Ongeldige invoer: {err}")
     if request.app[HA_KEY].connected.is_set():
         try:
-            await guard.check_all()
-        except Exception:  # the setting is saved; the next check will catch up
+            await guard.check_all()  # apply the new settings to the current states
+        except Exception:  # the setting is saved; the next check catches up
             _LOGGER.exception("Controle na wijziging mislukt")
-    raise web.HTTPSeeOther("./")
+    request.app[PUSH_KEY].notify("state")
+    return web.json_response({"ok": True})
+
+
+# --- schedules ----------------------------------------------------------
+
+
+def _zone_name(request: web.Request, zone_id: str, fallback: str) -> str:
+    zone = request.app[GUARD_KEY].zones.get(zone_id)
+    return zone.name if zone else fallback
+
+
+async def api_schedules(request: web.Request) -> web.Response:
+    evohome = request.app[EVOHOME_KEY]
+    ha = request.app[HA_KEY]
+    zones = [
+        {
+            "zone_id": c.id,
+            "name": _zone_name(request, c.id, c.name),
+            "evohome_name": c.name,
+            "dhw": c.dhw,
+            "min": c.min_temp,
+            "max": c.max_temp,
+            "schedule": c.schedule,
+            "fetched_at": ha.local(c.fetched_at).isoformat(timespec="seconds") if c.fetched_at else None,
+        }
+        for c in evohome.children.values()
+    ]
+    zones.sort(key=lambda z: (z["dhw"], z["name"].lower()))
+    return web.json_response({"zones": zones, "error": evohome.error, "configured": evohome.configured})
+
+
+async def api_refresh(request: web.Request) -> web.Response:
+    """Read all schedules again (at most every 2 minutes)."""
+    last = request.app[LAST_REFRESH_KEY]
+    now = datetime.now().astimezone()
+    if last.get("at") and now - last["at"] < MANUAL_REFRESH_GAP:
+        return bad("Net al opgehaald; probeer het over twee minuten opnieuw.", 429)
+    last["at"] = now
+    try:
+        await request.app[EVOHOME_KEY].refresh(force=True)
+    except EvohomeUnavailable as err:
+        return bad(str(err), 503)
+    return web.json_response({"ok": True})
+
+
+def _make_change(request: web.Request, zone_id: str, schedule) -> Change:
+    evohome = request.app[EVOHOME_KEY]
+    child = evohome.child(zone_id)
+    if child.schedule is None:
+        raise EvohomeUnavailable("Schema van deze zone is nog niet opgehaald.")
+    checked = validate(schedule, dhw=child.dhw, min_temp=child.min_temp, max_temp=child.max_temp)
+    return Change(zone_id, _zone_name(request, zone_id, child.name), child.schedule, checked)
+
+
+async def api_propose(request: web.Request) -> web.Response:
+    """Body: {"changes": [{"zone_id": ..., "schedule": {...}}]}. Writes nothing."""
+    try:
+        body = await request.json()
+        items = body["changes"]
+        assert isinstance(items, list) and items
+    except (ValueError, KeyError, TypeError, AssertionError):
+        return bad("Ongeldige invoer.")
+    changes = []
+    for item in items:
+        try:
+            changes.append(_make_change(request, str(item.get("zone_id")), item.get("schedule")))
+        except KeyError:
+            return bad("Onbekende zone.")
+        except ScheduleError as err:
+            return bad(error_nl(err))
+        except EvohomeUnavailable as err:
+            return bad(str(err), 503)
+    proposal = request.app[PROPOSALS_KEY].add(changes, source="editor")
+    return web.json_response(proposal.as_dict())
+
+
+async def api_apply(request: web.Request) -> web.Response:
+    proposals = request.app[PROPOSALS_KEY]
+    proposal = proposals.get(request.match_info["proposal_id"])
+    if proposal is None:
+        return bad("Voorstel bestaat niet (meer); maak het opnieuw.", 404)
+    proposals.remove(proposal.id)
+    if not proposal.changes:
+        return web.json_response({"ok": True, "backup": None, "problems": []})
+    try:
+        path, problems = await request.app[EVOHOME_KEY].write(
+            [(c.zone_id, c.before, c.after) for c in proposal.changes]
+        )
+    except EvohomeUnavailable as err:
+        return bad(f"Niets geschreven: {err}", 503)
+    _LOGGER.info("Voorstel %s toegepast (%s zones)", proposal.id, len(proposal.changes))
+    request.app[PUSH_KEY].notify("schedules", "backups")
+    return web.json_response({"ok": not problems, "backup": path.name, "problems": problems})
+
+
+async def api_discard(request: web.Request) -> web.Response:
+    request.app[PROPOSALS_KEY].remove(request.match_info["proposal_id"])
+    return web.json_response({"ok": True})
+
+
+# --- backups ------------------------------------------------------------
+
+_BACKUP_NAME = re.compile(r"^\d{8}-\d{6}(-\d+)?\.json$")
+
+
+def _backup_path(request: web.Request) -> Path:
+    name = request.match_info["name"]
+    if not _BACKUP_NAME.match(name):
+        raise web.HTTPNotFound()
+    path = request.app[EVOHOME_KEY].backup_dir / name
+    if not path.is_file():
+        raise web.HTTPNotFound()
+    return path
+
+
+async def api_backups(request: web.Request) -> web.Response:
+    items = []
+    for path in backups.list_files(request.app[EVOHOME_KEY].backup_dir):
+        try:
+            data = backups.load(path)
+        except backups.BackupError:
+            continue
+        items.append(
+            {
+                "name": path.name,
+                "created": data["created"],
+                "zones": [_zone_name(request, z["id"], z["name"]) for z in data["zones"]],
+            }
+        )
+    return web.json_response({"backups": items})
+
+
+async def api_backup(request: web.Request) -> web.Response:
+    try:
+        data = backups.load(_backup_path(request))
+    except backups.BackupError as err:
+        return bad(str(err))
+    for zone in data["zones"]:
+        zone["name"] = _zone_name(request, zone["id"], zone["name"])
+    return web.json_response(data)
+
+
+async def api_restore(request: web.Request) -> web.Response:
+    """Make a proposal that restores the backup (only zones that differ)."""
+    try:
+        data = backups.load(_backup_path(request))
+    except backups.BackupError as err:
+        return bad(str(err))
+    changes = []
+    for zone in data["zones"]:
+        if zone["id"] not in request.app[EVOHOME_KEY].children:
+            continue
+        try:
+            changes.append(_make_change(request, zone["id"], zone["schedule"]))
+        except ScheduleError as err:
+            return bad(f"{zone['name']}: {error_nl(err)}")
+        except EvohomeUnavailable as err:
+            return bad(str(err), 503)
+    proposal = request.app[PROPOSALS_KEY].add(changes, source=f"back-up {data['created']}")
+    return web.json_response(proposal.as_dict())
 
 
 def create_app(
-    ha: HomeAssistant, options: Options, version: str, store: Store, guard: Guard
+    ha: HomeAssistant,
+    version: str,
+    store: Store,
+    guard: Guard,
+    evohome: Evohome,
+    push: Push,
 ) -> web.Application:
     app = web.Application(middlewares=[only_ingress])
     app[HA_KEY] = ha
-    app[OPTIONS_KEY] = options
     app[VERSION_KEY] = version
     app[STORE_KEY] = store
     app[GUARD_KEY] = guard
+    app[EVOHOME_KEY] = evohome
+    app[PROPOSALS_KEY] = Proposals()
+    app[PUSH_KEY] = push
+    app[LAST_REFRESH_KEY] = {}
     app.router.add_get("/", index)
-    app.router.add_post("/settings", settings)
+    app.router.add_static("/static/", STATIC, append_version=False)
+    app.router.add_get("/ws", push.handler)
+    app.router.add_get("/api/state", api_state)
+    app.router.add_post("/api/settings", api_settings)
+    app.router.add_get("/api/schedules", api_schedules)
+    app.router.add_post("/api/schedules/refresh", api_refresh)
+    app.router.add_post("/api/proposals", api_propose)
+    app.router.add_post("/api/proposals/{proposal_id}/apply", api_apply)
+    app.router.add_delete("/api/proposals/{proposal_id}", api_discard)
+    app.router.add_get("/api/backups", api_backups)
+    app.router.add_get("/api/backups/{name}", api_backup)
+    app.router.add_post("/api/backups/{name}/restore", api_restore)
     return app

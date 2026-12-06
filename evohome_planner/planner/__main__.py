@@ -10,12 +10,14 @@ import aiohttp
 from aiohttp import web
 
 from . import options as options_module
+from .evohome import Evohome
 from .guard import Guard
 from .ha import HomeAssistant
+from .push import Push
 from .store import Store
 from .web import PORT, create_app
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 async def main() -> None:
@@ -30,13 +32,26 @@ async def main() -> None:
     async with aiohttp.ClientSession() as session:
         store = Store(options_module.data_dir() / "state.json", options.default_duration_minutes)
         ha = HomeAssistant(session)
-        guard = Guard(ha, store)
+        push = Push()
+        guard = Guard(ha, store, on_change=lambda: push.notify("state"))
+
+        async def schedules_changed() -> None:
+            push.notify("schedules", "state")
+
+        evohome = Evohome(
+            session, options.username, options.password,
+            options_module.data_dir(), on_change=schedules_changed,
+        )
         ha.on_state_changed(guard.handle_state_changed)
         ha.on_connect(guard.check_all)  # judge all zones at start and after a reconnect
         log.info("Bewaker: proefstand %s", "aan" if store.dry_run else "uit")
-        tasks = [asyncio.create_task(ha.run()), asyncio.create_task(guard.run_periodic())]
+        tasks = [
+            asyncio.create_task(ha.run()),
+            asyncio.create_task(guard.run_periodic()),
+            asyncio.create_task(evohome.run()),
+        ]
 
-        runner = web.AppRunner(create_app(ha, options, VERSION, store, guard))
+        runner = web.AppRunner(create_app(ha, VERSION, store, guard, evohome, push))
         await runner.setup()
         await web.TCPSite(runner, "0.0.0.0", PORT).start()
         log.info("Webpagina luistert op poort %s", PORT)

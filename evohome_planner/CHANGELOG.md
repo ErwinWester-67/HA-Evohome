@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0
+
+- Schedule editor: week grid per zone; drag switchpoints (10-minute steps) or
+  type times and temperatures; copy a day to other days and a zone to other
+  zones. Preview with before/after, then "Toepassen".
+- Before every write: a backup of all zones in `/data/backups` (newest 50
+  kept). Backups can be viewed and restored from the page (with preview).
+- Writes are read back to check; a zone that changed elsewhere in the meantime
+  is not overwritten.
+- Live updates: open pages update by themselves (WebSocket); a "Verversen"
+  button and a once-a-minute reload serve as fallback.
+- Schedules are read at start, after a write and once an hour; the token is
+  kept in `/data/token.json`; on a rate limit the app waits (backoff).
+- New page layout with tabs: Overzicht, Schema's, Back-ups, Instellingen.
+
 ## 0.2.0
 
 - Override guard: a manual change (app, thermostat, radiator valve) falls back

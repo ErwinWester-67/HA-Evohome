@@ -1,5 +1,35 @@
 # Evohome Planner
 
+## Setup
+
+Fill in the email address and password of your Total Connect Comfort account
+(the same as for the evohome app) under **Configuration**, click **Save**, then
+restart the app.
+
+- **With** an account: everything works (schedules, backups, override guard).
+- **Without** (fields left empty): only the override guard works, because it
+  only uses Home Assistant. The tabs Schema's and Back-ups then show a notice.
+- A wrong password is reported on the page (Instellingen → Verbindingen). The
+  app then waits 30 minutes before trying again, so Honeywell does not lock
+  the account.
+
+## Schedules
+
+Tab **Schema's**: pick a zone. Each day is a bar from 0 to 24 h, coloured by
+temperature (blue is cold, red is warm). Before the first switchpoint of a day,
+the last temperature of the previous day applies.
+
+- Drag a dot to move a switchpoint (10-minute steps).
+- Tap a day to type times and temperatures exactly, add or remove switchpoints
+  (at most 6 a day), or copy the day to other days.
+- **Deze zone kopiëren naar…** copies the whole week to other zones.
+- Nothing is written until **Voorvertoning** → **Toepassen**. The app then
+  makes a backup of all zones, writes, and reads back to check.
+- Tab **Back-ups**: view a backup or restore it (again with a preview).
+
+Schedules are read from Honeywell at start, after a write, and once an hour.
+**Opnieuw ophalen** reads them at once (at most every 2 minutes).
+
 ## Override guard
 
 A manual change (evohome app, thermostat, radiator valve, Home Assistant)

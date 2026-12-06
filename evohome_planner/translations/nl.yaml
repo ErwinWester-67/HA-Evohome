@@ -1,10 +1,16 @@
 configuration:
   username:
     name: E-mailadres
-    description: E-mailadres van je Total Connect Comfort-account (zoals in de evohome-app).
+    description: >-
+      E-mailadres van je Total Connect Comfort-account (zoals in de evohome-app).
+      Nodig voor het lezen en wijzigen van weekschema's en voor back-ups. Leeg laten
+      mag: dan werkt alleen het terugvallen van handmatige wijzigingen.
+      Na wijzigen: Save en de app herstarten.
   password:
     name: Wachtwoord
-    description: Wachtwoord van je Total Connect Comfort-account.
+    description: >-
+      Wachtwoord van je Total Connect Comfort-account. Wordt alleen in Home Assistant
+      bewaard en alleen naar Honeywell gestuurd.
   default_duration:
     name: Standaardduur handmatige wijziging
     description: >-
