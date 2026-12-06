@@ -34,8 +34,8 @@ class MessagesTest(unittest.TestCase):
         )
 
     def test_nested_and_unknown(self):
-        m = msg("write_failed", zone="Keuken", error=msg("timeout"))
-        self.assertEqual(m.text("nl"), "Keuken: schrijven mislukt (time-out)")
+        m = msg("write_failed", zone="Kitchen", error=msg("timeout"))
+        self.assertEqual(m.text("nl"), "Kitchen: schrijven mislukt (time-out)")
         self.assertEqual(msg("no_such_key").text("nl"), "no_such_key")
         self.assertEqual(str(msg("note_off")), "not guarded")
 

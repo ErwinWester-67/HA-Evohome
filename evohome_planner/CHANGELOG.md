@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.4
+
+- New manual in English and Dutch (`docs/`), with examples; shorter app
+  documentation and README for new users.
+- Repository address filled in, for installing from GitHub.
+
 ## 0.5.3
 
 - Settings page: the guard is explained with an example, explanations are in

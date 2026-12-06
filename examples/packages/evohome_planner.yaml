@@ -13,10 +13,12 @@
 #
 #   3. Developer tools → YAML → Check configuration, then restart Home Assistant.
 #
-# Only Home Assistant itself may call the API (not other devices on your
-# network). It is an English API, like Home Assistant's own services: field
-# names, values and answers are English. Every answer has a "message": a
-# short text for a notification or for Assist.
+# Installed the app from GitHub (not as a local app in /addons)? Then its
+# address starts with a code instead of "local", for example
+# "a1b2c3d4-evohome-planner". Replace every "local-evohome-planner" below.
+#
+# Only Home Assistant itself can call the app (not other devices on your
+# network). Every answer has a "message": a short text for a notification.
 #
 # Changing a schedule always takes two steps, just like in the web page:
 #   1. propose -> the app answers with what would change (nothing is written)
@@ -251,4 +253,4 @@ script:
 #         weekday: [fri]
 #     actions:
 #       - action: script.evohome_planner_propose_schedule
-#         data: { zone: "Woonkamer", days: "sat,sun", start_time: "19:00", end_time: "23:00", temperature: 21 }
+#         data: { zone: "Living room", days: "sat,sun", start_time: "19:00", end_time: "23:00", temperature: 21 }

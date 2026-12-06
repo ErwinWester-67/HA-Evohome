@@ -22,8 +22,8 @@ WEEK = {
 
 def make(now: datetime) -> dict:
     return backups.make(
-        {"id": "1", "name": "Thuis"},
-        [{"id": 7, "name": "Keuken", "dhw": False, "schedule": WEEK, "device": object()}],
+        {"id": "1", "name": "Home"},
+        [{"id": 7, "name": "Kitchen", "dhw": False, "schedule": WEEK, "device": object()}],
         now,
     )
 
@@ -40,7 +40,7 @@ class BackupsTest(unittest.TestCase):
         backup = make(datetime(2026, 12, 6, 21, 30, tzinfo=TZ))
         self.assertEqual(backup["created"], "2026-12-06T21:30:00+01:00")
         self.assertEqual(
-            backup["zones"], [{"id": "7", "name": "Keuken", "dhw": False, "schedule": WEEK}]
+            backup["zones"], [{"id": "7", "name": "Kitchen", "dhw": False, "schedule": WEEK}]
         )
         json.dumps(backup)  # serialisable, no device objects
 

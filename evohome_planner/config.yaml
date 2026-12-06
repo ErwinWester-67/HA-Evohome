@@ -1,12 +1,12 @@
 name: Evohome Planner
-version: "0.5.3"
+version: "0.5.4"
 slug: evohome_planner
 description: >-
   Weekschema's van evohome bewerken en handmatige wijzigingen na een
   instelbare tijd laten terugvallen naar het schema. Voor weekschema's:
   vul onder Configuration je e-mailadres en wachtwoord in (eerst "Show unused
   optional configuration options" aanzetten).
-url: https://github.com/OWNER/HA-Evohome
+url: https://github.com/ErwinWester-67/HA-Evohome
 arch:
   - aarch64
   - amd64

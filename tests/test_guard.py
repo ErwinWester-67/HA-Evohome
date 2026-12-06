@@ -16,11 +16,11 @@ except ImportError:  # aiohttp not installed
     guard = None
 
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "ha_climate_keuken_temporary.json"
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "ha_climate_kitchen_temporary.json"
 
 
 def zone(mode="TemporaryOverride", until=NOW + timedelta(hours=10), target=21.0, available=True):
-    return guard.ZoneState("1", "Keuken", "climate.keuken", mode, until, target, available)
+    return guard.ZoneState("1", "Kitchen", "climate.kitchen", mode, until, target, available)
 
 
 def decide(z, own_until=None, pending=None, minutes=180, recent=0):
@@ -85,7 +85,7 @@ class ZoneStateTest(unittest.TestCase):
     def test_real_state(self):
         state = json.loads(FIXTURE.read_text(encoding="utf-8"))
         z = guard.zone_state(state)
-        self.assertEqual((z.zone_id, z.mode, z.target), ("7850499", "TemporaryOverride", 21.0))
+        self.assertEqual((z.zone_id, z.mode, z.target), ("1000001", "TemporaryOverride", 21.0))
         self.assertEqual(z.until, datetime(2026, 12, 6, 21, 0, tzinfo=timezone.utc))
         self.assertTrue(z.available)
 

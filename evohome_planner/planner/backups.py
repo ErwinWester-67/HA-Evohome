@@ -7,7 +7,7 @@ Standard library only. One file per backup::
         "created": "2026-12-06T21:30:00+01:00",
         "location": {"id": "6112699", "name": "Stadseiland"},
         "zones": [
-            {"id": "7850499", "name": "Keuken", "dhw": false,
+            {"id": "1000001", "name": "Kitchen", "dhw": false,
              "schedule": {"monday": [{"time": "01:00", "temperature": 15.0}, ...]}},
             ...
         ]

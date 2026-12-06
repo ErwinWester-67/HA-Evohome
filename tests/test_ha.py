@@ -14,7 +14,7 @@ try:
 except ImportError:  # aiohttp not installed
     evohome_zone = None
 
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "ha_climate_keuken_temporary.json"
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "ha_climate_kitchen_temporary.json"
 
 
 @unittest.skipIf(evohome_zone is None, "aiohttp not installed")
@@ -23,7 +23,7 @@ class EvohomeZoneTest(unittest.TestCase):
         state = json.loads(FIXTURE.read_text(encoding="utf-8"))
         zone = evohome_zone(state)
         self.assertEqual(
-            (zone.entity_id, zone.zone_id, zone.name), ("climate.keuken", "7850499", "Keuken")
+            (zone.entity_id, zone.zone_id, zone.name), ("climate.kitchen", "1000001", "Kitchen")
         )
 
     def test_flat_zone_id(self):

@@ -6,10 +6,10 @@ Layout::
         "settings": {
             "dry_run": true,
             "default_minutes": null,          # null: use the app option
-            "zones": {"7850499": 60, "7850503": "off"}   # missing: default
+            "zones": {"1000001": 60, "1000002": "off"}   # missing: default
         },
         "overrides": {
-            "7850499": {"until": "2026-12-06T15:40:00+00:00", "minutes": 180,
+            "1000001": {"until": "2026-12-06T15:40:00+00:00", "minutes": 180,
                         "set_at": "2026-12-06T12:40:00+00:00"}
         }
     }

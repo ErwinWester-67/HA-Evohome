@@ -47,7 +47,7 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
         self._tmp = tempfile.TemporaryDirectory()
         data = Path(self._tmp.name)
         raw = json.loads((FIXTURES / "evohome_schedule_raw.json").read_text(encoding="utf-8"))
-        state = json.loads((FIXTURES / "ha_climate_keuken_temporary.json").read_text(encoding="utf-8"))
+        state = json.loads((FIXTURES / "ha_climate_kitchen_temporary.json").read_text(encoding="utf-8"))
 
         ha = HomeAssistant(None, token="x")
         ha.connected.set()
@@ -64,9 +64,9 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
         evohome = Evohome(None, "", "", data)
         evohome.configured, evohome.error, evohome._set_up = True, None, True
         evohome._client = object()
-        evohome.location = {"id": "1", "name": "Thuis"}
+        evohome.location = {"id": "1", "name": "Home"}
         self.device = FakeDevice(raw)
-        evohome.children["7850499"] = Child("7850499", "Keuken", False, 5.0, 35.0, self.device)
+        evohome.children["1000001"] = Child("1000001", "Kitchen", False, 5.0, 35.0, self.device)
         await evohome.refresh(force=True)
 
         app = web_mod.create_app(ha, "test", store, guard, evohome, Push())
@@ -85,7 +85,7 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_state(self):
         body = await (await self.client.get("/api/state")).json()
-        self.assertEqual(body["zones"][0]["name"], "Keuken")
+        self.assertEqual(body["zones"][0]["name"], "Kitchen")
         self.assertTrue(body["settings"]["dry_run"])
         self.assertEqual(body["language"], "en")
         self.assertEqual(body["zones"][0]["note"]["text"], "would set 3 h")
@@ -95,7 +95,7 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(body["zones"][0]["note"]["text"], "zou 3 uur zetten")
 
     async def test_settings(self):
-        r = await self.client.post("/api/settings", json={"zone_id": "7850499", "choice": "off"})
+        r = await self.client.post("/api/settings", json={"zone_id": "1000001", "choice": "off"})
         self.assertEqual(r.status, 200)
         body = await (await self.client.get("/api/state")).json()
         self.assertEqual(body["zones"][0]["choice"], "off")
@@ -105,7 +105,7 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
     async def test_propose_apply_restore(self):
         schedule = await self.schedule()
         new = {**schedule, "monday": [{"time": "06:00", "temperature": 20}]}
-        r = await self.client.post("/api/proposals", json={"changes": [{"zone_id": "7850499", "schedule": new}]})
+        r = await self.client.post("/api/proposals", json={"changes": [{"zone_id": "1000001", "schedule": new}]})
         proposal = await r.json()
         self.assertEqual(list(proposal["changes"][0]["days"]), ["monday"])
         self.assertEqual(self.device.writes, 0)  # nothing written yet
@@ -133,7 +133,7 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
         schedule = await self.schedule()
         new = {**schedule, "monday": [{"time": "06:00", "temperature": 20}]}
         proposal = await (await self.client.post(
-            "/api/proposals", json={"changes": [{"zone_id": "7850499", "schedule": new}]})).json()
+            "/api/proposals", json={"changes": [{"zone_id": "1000001", "schedule": new}]})).json()
         self.device.days[1]["switchpoints"][0]["heat_setpoint"] = 18.0  # changed elsewhere
         result = await (await self.client.post(f"/api/proposals/{proposal['id']}/apply")).json()
         self.assertFalse(result["ok"])
@@ -142,14 +142,14 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_invalid_schedule_message(self):
         r = await self.client.post("/api/proposals", json={"changes": [
-            {"zone_id": "7850499", "schedule": {"monday": [{"time": "06:05", "temperature": 20}]}}]})
+            {"zone_id": "1000001", "schedule": {"monday": [{"time": "06:05", "temperature": 20}]}}]})
         self.assertEqual(r.status, 400)
         body = await r.json()
         self.assertEqual(body["error"], "Monday: invalid time 06:05 (steps of 10 minutes).")
         self.assertEqual(body["code"], "invalid_time")
         # The web page in Dutch gets the Dutch translation.
         r = await self.client.post("/api/proposals?lang=nl", json={"changes": [
-            {"zone_id": "7850499", "schedule": {"monday": [{"time": "06:05", "temperature": 20}]}}]})
+            {"zone_id": "1000001", "schedule": {"monday": [{"time": "06:05", "temperature": 20}]}}]})
         self.assertEqual((await r.json())["error"], "maandag: ongeldige tijd 06:05 (stappen van 10 minuten).")
 
     async def test_page_has_versioned_files(self):
@@ -171,20 +171,20 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_api_zones_and_schedule(self):
         body = await (await self.client.get("/api/zones")).json()
-        self.assertEqual(body["zones"][0]["entity_id"], "climate.keuken")
-        self.assertEqual(body["message"], "Keuken")
-        for name in ("Keuken", "KEUKEN", "climate.keuken", "keuken", "7850499"):
+        self.assertEqual(body["zones"][0]["entity_id"], "climate.kitchen")
+        self.assertEqual(body["message"], "Kitchen")
+        for name in ("Kitchen", "KITCHEN", "climate.kitchen", "kitchen", "1000001"):
             r = await self.client.get(f"/api/schedule/{name}")
             self.assertEqual(r.status, 200, name)
         body = await r.json()
-        self.assertTrue(body["message"].startswith("Keuken:\nMonday: 01:00 15.0°"))
+        self.assertTrue(body["message"].startswith("Kitchen:\nMonday: 01:00 15.0°"))
         r = await self.client.get("/api/schedule/attic?lang=nl")  # always English
         self.assertEqual(r.status, 404)
-        self.assertEqual((await r.json())["error"], 'Zone "attic" not found. Known zones: Keuken.')
+        self.assertEqual((await r.json())["error"], 'Zone "attic" not found. Known zones: Kitchen.')
 
     async def test_api_propose_and_apply(self):
         r = await self.client.post("/api/schedule/propose", json={
-            "zone": "keuken", "days": "mon", "from": "13:00", "to": "15:00", "temperature": 18.5})
+            "zone": "kitchen", "days": "mon", "from": "13:00", "to": "15:00", "temperature": 18.5})
         self.assertEqual(r.status, 200)
         proposal = await r.json()
         self.assertIn("Monday: 01:00 15.0° · 23:00 15.0° → 01:00 15.0° · 13:00 18.5° · 15:00 15.0° · 23:00 15.0°",
@@ -203,12 +203,12 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_api_propose_errors(self):
         cases = [
-            ({"zone": "keuken", "days": "mon", "from": "9", "to": "7", "temperature": 20}, "end time"),
-            ({"zone": "keuken", "days": "ma-vr", "from": "7", "to": "9", "temperature": 20}, "Unknown days: ma-vr"),
-            ({"zone": "keuken", "days": "mon", "from": "7:05", "to": "9", "temperature": 20}, "Invalid time"),
-            ({"zone": "keuken", "days": "mon", "from": "7", "to": "9", "temperature": 50}, "temperature must be between"),
-            ({"zone": "keuken", "days": "mon", "from": "7", "to": "9"}, "Missing: temperature"),
-            ({"zone": "keuken", "dagen": "mon", "van": "7", "tot": "9", "temperatuur": 20}, "Missing: days"),
+            ({"zone": "kitchen", "days": "mon", "from": "9", "to": "7", "temperature": 20}, "end time"),
+            ({"zone": "kitchen", "days": "ma-vr", "from": "7", "to": "9", "temperature": 20}, "Unknown days: ma-vr"),
+            ({"zone": "kitchen", "days": "mon", "from": "7:05", "to": "9", "temperature": 20}, "Invalid time"),
+            ({"zone": "kitchen", "days": "mon", "from": "7", "to": "9", "temperature": 50}, "temperature must be between"),
+            ({"zone": "kitchen", "days": "mon", "from": "7", "to": "9"}, "Missing: temperature"),
+            ({"zone": "kitchen", "dagen": "mon", "van": "7", "tot": "9", "temperatuur": 20}, "Missing: days"),
         ]
         for body, text in cases:
             r = await self.client.post("/api/schedule/propose?lang=nl", json=body)  # still English
@@ -216,12 +216,12 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
             self.assertIn(text, (await r.json())["error"])
 
     async def test_api_duration(self):
-        r = await self.client.post("/api/settings/duration", json={"zone": "Keuken", "duration": "1h"})
-        self.assertEqual((await r.json())["message"], "Keuken: falls back after 1 h.")
-        r = await self.client.post("/api/settings/duration", json={"zone": "Keuken", "duration": "uit"})
+        r = await self.client.post("/api/settings/duration", json={"zone": "Kitchen", "duration": "1h"})
+        self.assertEqual((await r.json())["message"], "Kitchen: falls back after 1 h.")
+        r = await self.client.post("/api/settings/duration", json={"zone": "Kitchen", "duration": "uit"})
         self.assertEqual(r.status, 400)  # English only
-        r = await self.client.post("/api/settings/duration", json={"zone": "Keuken", "duration": "off"})
-        self.assertEqual((await r.json())["message"], "Keuken: is not guarded.")
+        r = await self.client.post("/api/settings/duration", json={"zone": "Kitchen", "duration": "off"})
+        self.assertEqual((await r.json())["message"], "Kitchen: is not guarded.")
         body = await (await self.client.get("/api/zones")).json()
         self.assertEqual(body["zones"][0]["choice"], "off")
         r = await self.client.post("/api/settings/duration", json={"duration": "2h"})

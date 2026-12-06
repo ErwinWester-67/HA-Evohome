@@ -20,7 +20,7 @@ class ProposalsTest(unittest.TestCase):
     def test_only_real_changes_are_kept(self):
         store = proposals.Proposals()
         p = store.add([
-            proposals.Change("1", "Keuken", WEEK, WARM),
+            proposals.Change("1", "Kitchen", WEEK, WARM),
             proposals.Change("2", "Hal", WEEK, WEEK),
         ])
         self.assertEqual([c.zone_id for c in p.changes], ["1"])
@@ -28,23 +28,23 @@ class ProposalsTest(unittest.TestCase):
         self.assertIs(store.get(p.id), p)
 
     def test_summary_and_dict(self):
-        p = proposals.Proposals().add([proposals.Change("1", "Keuken", WEEK, WARM)])
-        self.assertEqual(p.summary("nl"), "Keuken:\n  maandag: 01:00 15,0° → 06:00 20,0°")
-        self.assertEqual(p.summary("en"), "Keuken:\n  Monday: 01:00 15.0° → 06:00 20.0°")
+        p = proposals.Proposals().add([proposals.Change("1", "Kitchen", WEEK, WARM)])
+        self.assertEqual(p.summary("nl"), "Kitchen:\n  maandag: 01:00 15,0° → 06:00 20,0°")
+        self.assertEqual(p.summary("en"), "Kitchen:\n  Monday: 01:00 15.0° → 06:00 20.0°")
         d = p.as_dict()
         self.assertEqual(d["changes"][0]["days"]["monday"]["after"], WARM["monday"])
 
     def test_no_changes(self):
-        p = proposals.Proposals().add([proposals.Change("1", "Keuken", WEEK, WEEK)])
+        p = proposals.Proposals().add([proposals.Change("1", "Kitchen", WEEK, WEEK)])
         self.assertEqual(p.summary("nl"), "Geen wijzigingen.")
         self.assertEqual(p.summary("en"), "No changes.")
 
     def test_expire_and_remove(self):
         store = proposals.Proposals()
-        p = store.add([proposals.Change("1", "Keuken", WEEK, WARM)])
+        p = store.add([proposals.Change("1", "Kitchen", WEEK, WARM)])
         p.created -= proposals.LIFETIME + timedelta(seconds=1)
         self.assertIsNone(store.get(p.id))
-        q = store.add([proposals.Change("1", "Keuken", WEEK, WARM)])
+        q = store.add([proposals.Change("1", "Kitchen", WEEK, WARM)])
         store.remove(q.id)
         self.assertIsNone(store.get(q.id))
 
