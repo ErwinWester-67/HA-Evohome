@@ -14,10 +14,11 @@ from .evohome import Evohome
 from .guard import Guard
 from .ha import HomeAssistant
 from .push import Push
+from .sensors import Sensors
 from .store import Store
 from .web import PORT, create_app
 
-VERSION = "0.5.7"
+VERSION = "0.6.0"
 
 
 async def main() -> None:
@@ -48,13 +49,18 @@ async def main() -> None:
             session, options.username, options.password,
             options_module.data_dir(), on_change=schedules_changed,
         )
+        sensors = Sensors(ha, store, guard, evohome)
+        # Sensors for dashboards follow every change of state, settings or schedules.
+        push.listeners.append(lambda topics: sensors.request() if topics & {"state", "schedules"} else None)
         ha.on_state_changed(guard.handle_state_changed)
         ha.on_connect(guard.check_all)  # judge all zones at start and after a reconnect
+        ha.on_connect(sensors.reconnected)  # Home Assistant forgets them on a restart
         log.info("Bewaker: proefstand %s", "aan" if store.dry_run else "uit")
         tasks = [
             asyncio.create_task(ha.run()),
             asyncio.create_task(guard.run_periodic()),
             asyncio.create_task(evohome.run()),
+            asyncio.create_task(sensors.run()),
         ]
 
         runner = web.AppRunner(create_app(ha, VERSION, store, guard, evohome, push))
@@ -65,6 +71,8 @@ async def main() -> None:
         try:
             await asyncio.Event().wait()  # until the container stops
         finally:
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(asyncio.shield(sensors.mark_unavailable()), timeout=5)
             for task in tasks:
                 task.cancel()
             for task in tasks:

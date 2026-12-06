@@ -51,6 +51,17 @@ is a manual step, the app does not do it by itself:
 The scripts then appear under **Settings → Automations & scenes → Scripts**.
 Examples are in chapter 10 of the manual.
 
+## Sensors for dashboards
+
+For every zone the app creates a sensor by itself, for example
+`sensor.evohome_planner_kitchen` for `climate.kitchen`:
+
+- the value `on` or `off` shows whether the guard watches the zone;
+- the attributes tell whether a manual temperature is being reverted and until
+  when (`reverting`, `own_until`), plus today's schedule (`today`).
+
+Dashboard cards can use them. When the app stops they become `unavailable`.
+
 ## Options
 
 | Option | Meaning |

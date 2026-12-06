@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- New: a sensor in Home Assistant for every zone
+  (`sensor.evohome_planner_<zone>`), for dashboard cards: whether the guard
+  watches the zone, whether a manual temperature is being reverted and until
+  when, and today's schedule. The sensors become `unavailable` when the app
+  stops.
+
 ## 0.5.7
 
 - After the screen has been off (for example on a phone), the page fetches

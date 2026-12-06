@@ -21,6 +21,7 @@ import aiohttp
 _LOGGER = logging.getLogger(__name__)
 
 WS_URL = "ws://supervisor/core/websocket"
+REST_URL = "http://supervisor/core/api"
 RETRY_MAX = 60  # seconds between reconnect attempts, at most
 
 EventHandler = Callable[[dict[str, Any]], Awaitable[None]]
@@ -212,6 +213,19 @@ class HomeAssistant:
     async def evohome_zones(self) -> list[Zone]:
         zones = [zone for state in await self.get_states() if (zone := evohome_zone(state))]
         return sorted(zones, key=lambda zone: zone.name.lower())
+
+    async def set_state(self, entity_id: str, state: str, attributes: dict[str, Any]) -> None:
+        """Create or update an entity state (the WebSocket API cannot do this)."""
+        if not self.configured:
+            raise HaError("niet verbonden met Home Assistant")
+        async with self._session.post(
+            f"{REST_URL}/states/{entity_id}",
+            json={"state": state, "attributes": attributes},
+            headers={"Authorization": f"Bearer {self._token}"},
+            timeout=aiohttp.ClientTimeout(total=15),
+        ) as response:
+            if response.status >= 400:
+                raise HaError(f"{entity_id}: HTTP {response.status}")
 
     async def call_service(self, domain: str, service: str, data: dict[str, Any]) -> Any:
         return await self.command(

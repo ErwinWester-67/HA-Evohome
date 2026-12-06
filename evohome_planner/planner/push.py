@@ -7,6 +7,7 @@ fetches the new data itself. Messages are bundled: at most one every 0.5 s.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 import logging
 
 from aiohttp import web
@@ -21,6 +22,8 @@ class Push:
         self._clients: set[web.WebSocketResponse] = set()
         self._topics: set[str] = set()
         self._scheduled = False
+        # Called with the topics on every notify, also without open pages.
+        self.listeners: list[Callable[[set[str]], None]] = []
 
     @property
     def clients(self) -> int:
@@ -29,6 +32,8 @@ class Push:
     def notify(self, *topics: str) -> None:
         """Tell all open pages that these topics changed ("state", "schedules", ...)."""
         self._topics.update(topics)
+        for listener in self.listeners:
+            listener(set(topics))
         if not self._scheduled and self._clients:
             self._scheduled = True
             asyncio.get_running_loop().call_later(BUNDLE_SECONDS, self._flush_soon)

@@ -337,6 +337,21 @@ actions:
 
 Met `duration: "default"` gaat de zone weer terug naar de standaardduur.
 
+### Sensoren voor je dashboard
+
+De app zet per zone vanzelf een sensor in Home Assistant, bijvoorbeeld
+`sensor.evohome_planner_keuken` bij `climate.keuken`. Hiervoor hoef je niets
+te installeren. Je vindt ze onder **Developer tools → States**.
+
+- De waarde is `on` als de bewaker de zone bewaakt, en `off` als dat niet zo is.
+- Bij de extra gegevens staat onder meer:
+  - of er een handmatige temperatuur loopt die de bewaker terugzet (`reverting`);
+  - tot wanneer (`own_until`);
+  - het schema van vandaag (`today`).
+
+Dashboardkaarten kunnen deze gegevens tonen. Stopt de app, dan worden de
+sensoren `unavailable`.
+
 ## 11. Veelgestelde vragen
 
 **Is er al iets veranderd als ik een bolletje versleep?**

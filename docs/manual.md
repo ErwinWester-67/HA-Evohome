@@ -324,6 +324,21 @@ actions:
 
 With `duration: "default"` the zone goes back to the default duration.
 
+### Sensors for your dashboard
+
+The app creates a sensor in Home Assistant for every zone by itself, for
+example `sensor.evohome_planner_kitchen` for `climate.kitchen`. There is nothing
+to install. You find them under **Developer tools → States**.
+
+- The value is `on` when the guard watches the zone, and `off` when it does not.
+- The extra data includes:
+  - whether a manual temperature is running that the guard will end (`reverting`);
+  - until when (`own_until`);
+  - today's schedule (`today`).
+
+Dashboard cards can show this information. When the app stops, the sensors
+become `unavailable`.
+
 ## 11. Frequently asked questions
 
 **Has anything changed when I drag a dot?**
