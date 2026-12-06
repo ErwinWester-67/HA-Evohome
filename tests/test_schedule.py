@@ -5,22 +5,14 @@
 
 from __future__ import annotations
 
-import importlib.util
 from pathlib import Path
 import sys
 import unittest
 
-# Load schedule.py on its own, without the package (which needs Home Assistant).
-_PATH = (
-    Path(__file__).resolve().parent.parent
-    / "custom_components"
-    / "evohome_schedule"
-    / "schedule.py"
-)
-_SPEC = importlib.util.spec_from_file_location("evohome_schedule_schedule", _PATH)
-schedule = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = schedule
-_SPEC.loader.exec_module(schedule)
+# The app's code lives in evohome_planner/planner.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "evohome_planner"))
+
+from planner import schedule  # noqa: E402
 
 DAYS = schedule.DAYS
 ScheduleError = schedule.ScheduleError

@@ -7,14 +7,13 @@ in memory. Messages are in Dutch.
 
 Needs: pip install "evohome-async>=3.1.0" aiohttp
 
-    python test-evohome.py
+    python tools/test-evohome.py
 """
 
 from __future__ import annotations
 
 import asyncio
 import getpass
-import importlib.util
 from pathlib import Path
 import sys
 
@@ -22,12 +21,9 @@ import aiohttp
 import evohomeasync2 as evo
 from evohomeasync2.auth import AbstractTokenManager
 
-# Use the same conversion as the integration.
-_PATH = Path(__file__).resolve().parent / "custom_components/evohome_schedule/schedule.py"
-_SPEC = importlib.util.spec_from_file_location("evohome_schedule_schedule", _PATH)
-schedule = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = schedule
-_SPEC.loader.exec_module(schedule)
+# Use the same conversion as the app.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "evohome_planner"))
+from planner import schedule  # noqa: E402
 
 
 class MemoryTokens(AbstractTokenManager):
