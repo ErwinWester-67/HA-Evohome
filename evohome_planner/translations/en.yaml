@@ -1,0 +1,15 @@
+configuration:
+  username:
+    name: Email address
+    description: Email address of your Total Connect Comfort account (as in the evohome app).
+  password:
+    name: Password
+    description: Password of your Total Connect Comfort account.
+  default_duration:
+    name: Default duration of a manual change
+    description: >-
+      After this time a manual change falls back to the schedule. Starting value;
+      you can change it later in the app itself, also per zone.
+  log_level:
+    name: Log level
+    description: How much the app writes to its log.

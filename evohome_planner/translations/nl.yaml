@@ -1,0 +1,15 @@
+configuration:
+  username:
+    name: E-mailadres
+    description: E-mailadres van je Total Connect Comfort-account (zoals in de evohome-app).
+  password:
+    name: Wachtwoord
+    description: Wachtwoord van je Total Connect Comfort-account.
+  default_duration:
+    name: Standaardduur handmatige wijziging
+    description: >-
+      Na deze tijd valt een handmatige wijziging terug naar het schema. Beginwaarde;
+      in de app zelf kun je dit later aanpassen, ook per zone.
+  log_level:
+    name: Logniveau
+    description: Hoeveel de app in het logboek schrijft.
