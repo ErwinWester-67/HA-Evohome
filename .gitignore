@@ -7,3 +7,4 @@ venv/
 .env
 secrets.yaml
 *.log
+backups/

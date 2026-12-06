@@ -207,3 +207,37 @@ def validate(
         result[day] = checked
 
     return result
+
+
+DAY_NAMES_NL = {
+    "monday": "maandag",
+    "tuesday": "dinsdag",
+    "wednesday": "woensdag",
+    "thursday": "donderdag",
+    "friday": "vrijdag",
+    "saturday": "zaterdag",
+    "sunday": "zondag",
+}
+
+
+def describe_points(points: list[dict[str, Any]]) -> str:
+    """Short Dutch text for one day, e.g. "06:00 20,0° · 22:00 15,0°"."""
+    if not points:
+        return "(geen)"
+    parts = []
+    for point in points:
+        if "temperature" in point:
+            value = f"{float(point['temperature']):.1f}°".replace(".", ",")
+        else:
+            value = str(point.get("state", "?"))
+        parts.append(f"{point['time']} {value}")
+    return " · ".join(parts)
+
+
+def diff(before: Schedule, after: Schedule) -> dict[str, tuple[list, list]]:
+    """Days that differ: day -> (points before, points after), in week order."""
+    return {
+        day: (before.get(day, []), after.get(day, []))
+        for day in DAYS
+        if before.get(day, []) != after.get(day, [])
+    }

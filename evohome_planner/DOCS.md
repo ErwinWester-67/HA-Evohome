@@ -29,6 +29,8 @@ format `{"monday": [{"time": "01:00", "temperature": 15.0}, ...], ...}`.
   step is **not yet verified**; validation keeps 10-minute steps until a write
   test shows otherwise.
 - This system has **no hot water** (DHW) zone.
+- **Writing verified** 2026-12-06 with `tools/backup-restore.py --force` on one
+  zone (Hal voordeur): `set_schedule`, comm task awaited, read back, identical.
 
 ### Zone state in Home Assistant (`climate.*` of the evohome integration)
 
