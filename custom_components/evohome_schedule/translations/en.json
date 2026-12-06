@@ -1,0 +1,163 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Log in to Total Connect Comfort",
+        "description": "Unofficial integration. Reads and changes the weekly schedules of your evohome zones through the Resideo cloud, with the same login as the Total Connect Comfort app. It works next to the built-in evohome integration. Home Assistant stores these credentials so it can log in again; they are also included in backups.",
+        "data": {
+          "username": "Email address",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "The email address of your Total Connect Comfort account.",
+          "password": "The password of your Total Connect Comfort account."
+        }
+      },
+      "location": {
+        "title": "Choose a location",
+        "description": "This account has more than one location. Choose the one whose schedules you want to manage. Add the integration again for another location.",
+        "data": {
+          "location_id": "Location"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log in to Total Connect Comfort again",
+        "description": "Resideo no longer accepts the stored password. Enter the current password of your Total Connect Comfort account.",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "The password of your Total Connect Comfort account."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Email address or password is wrong.",
+      "cannot_connect": "Resideo cannot be reached or gave an unexpected answer.",
+      "rate_limited": "Resideo received too many requests. Wait a few minutes and try again.",
+      "no_locations": "This account has no locations.",
+      "location_gone": "The location of this integration is no longer in this account."
+    },
+    "abort": {
+      "already_configured": "This location has already been added.",
+      "reauth_successful": "Logged in again."
+    }
+  },
+  "services": {
+    "get_schedule": {
+      "name": "Get schedule",
+      "description": "Reads the weekly schedule of one zone or the hot water and returns it as response data.",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Entity of the built-in evohome integration (for example climate.woonkamer or water_heater.…), the zone name or the zone ID."
+        }
+      }
+    },
+    "set_schedule": {
+      "name": "Set schedule",
+      "description": "Checks and writes the weekly schedule of one zone or the hot water. Days you leave out stay as they are. The current schedule is saved to a backup file first.",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Entity of the built-in evohome integration, the zone name or the zone ID."
+        },
+        "schedule": {
+          "name": "Schedule",
+          "description": "Per day (monday … sunday) a list of 1–6 switchpoints with time (HH:MM, in steps of 10 minutes) and temperature (steps of 0.5 °C), or state on/off for hot water."
+        },
+        "validate_only": {
+          "name": "Only check",
+          "description": "Check the schedule and show the result, without writing anything."
+        }
+      }
+    },
+    "backup_schedules": {
+      "name": "Back up schedules",
+      "description": "Saves the schedules of all zones and the hot water to a file in the folder evohome_schedule of your configuration."
+    },
+    "restore_schedules": {
+      "name": "Restore schedules",
+      "description": "Writes the schedules from a backup file back. Only zones that differ are written; the current schedules are backed up first.",
+      "fields": {
+        "file": {
+          "name": "File",
+          "description": "Name of the backup file in the folder evohome_schedule, for example backup-2026-12-05T14-30-00.json."
+        },
+        "zone": {
+          "name": "Zone",
+          "description": "Optional: restore only this zone (entity, name or zone ID)."
+        },
+        "validate_only": {
+          "name": "Only check",
+          "description": "Show what would be restored, without writing anything."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Evohome Schedule is not loaded. Check the integration under Settings > Devices & services."
+    },
+    "not_evohome_entity": {
+      "message": "{zone} is not an entity of the built-in evohome integration."
+    },
+    "zone_not_found": {
+      "message": "No zone or hot water found for {zone}."
+    },
+    "auth_failed": {
+      "message": "Resideo no longer accepts the login. Log in again under Settings > Devices & services."
+    },
+    "rate_limited": {
+      "message": "Resideo received too many requests. Wait a few minutes and try again."
+    },
+    "write_failed": {
+      "message": "Writing the schedule failed ({reason}). Check the schedule in the app; the previous one is in the backup file."
+    },
+    "cloud_error": {
+      "message": "Resideo cannot be reached or gave an unexpected answer ({reason})."
+    },
+    "backup_failed": {
+      "message": "The backup file could not be written ({reason}). Nothing was changed."
+    },
+    "invalid_file": {
+      "message": "{file} is not a valid backup file of this integration."
+    },
+    "file_not_found": {
+      "message": "{file} was not found in the folder evohome_schedule."
+    },
+    "zone_not_in_backup": {
+      "message": "{zone} is not in {file}."
+    },
+    "not_a_schedule": {
+      "message": "The schedule must be a list of days, for example monday: [...]."
+    },
+    "unknown_day": {
+      "message": "Unknown day: {day}. Use monday … sunday."
+    },
+    "missing_day": {
+      "message": "{day} is missing from the schedule."
+    },
+    "no_switchpoints": {
+      "message": "{day} needs at least one switchpoint."
+    },
+    "too_many_switchpoints": {
+      "message": "{day} has more than {max} switchpoints."
+    },
+    "invalid_switchpoint": {
+      "message": "A switchpoint on {day} is incomplete. Each needs time and temperature (or state for hot water)."
+    },
+    "invalid_time": {
+      "message": "Invalid time on {day}: {time}. Use HH:MM in steps of 10 minutes."
+    },
+    "invalid_temperature": {
+      "message": "Invalid temperature on {day} at {time}. Use {min}–{max} °C in steps of 0.5."
+    },
+    "invalid_state": {
+      "message": "Invalid hot water state on {day} at {time}. Use on or off."
+    },
+    "times_not_ascending": {
+      "message": "The times on {day} must be in order and different."
+    }
+  }
+}

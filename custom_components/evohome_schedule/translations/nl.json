@@ -1,0 +1,163 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Inloggen bij Total Connect Comfort",
+        "description": "Onofficiële integratie. Leest en wijzigt de weekprogramma's van je evohome-zones via de cloud van Resideo, met dezelfde inloggegevens als de Total Connect Comfort-app. Werkt naast de ingebouwde evohome-integratie. Home Assistant bewaart deze gegevens om opnieuw te kunnen inloggen; ze staan ook in back-ups.",
+        "data": {
+          "username": "E-mailadres",
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "username": "Het e-mailadres van je Total Connect Comfort-account.",
+          "password": "Het wachtwoord van je Total Connect Comfort-account."
+        }
+      },
+      "location": {
+        "title": "Kies een locatie",
+        "description": "Dit account heeft meer dan één locatie. Kies de locatie waarvan je de programma's wilt beheren. Voeg de integratie nog een keer toe voor een andere locatie.",
+        "data": {
+          "location_id": "Locatie"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw inloggen bij Total Connect Comfort",
+        "description": "Resideo accepteert het opgeslagen wachtwoord niet meer. Vul het huidige wachtwoord van je Total Connect Comfort-account in.",
+        "data": {
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "password": "Het wachtwoord van je Total Connect Comfort-account."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "E-mailadres of wachtwoord klopt niet.",
+      "cannot_connect": "Resideo is niet bereikbaar of gaf een onverwacht antwoord.",
+      "rate_limited": "Resideo kreeg te veel verzoeken. Wacht een paar minuten en probeer het opnieuw.",
+      "no_locations": "Dit account heeft geen locaties.",
+      "location_gone": "De locatie van deze integratie staat niet meer in dit account."
+    },
+    "abort": {
+      "already_configured": "Deze locatie is al toegevoegd.",
+      "reauth_successful": "Opnieuw inloggen is gelukt."
+    }
+  },
+  "services": {
+    "get_schedule": {
+      "name": "Programma ophalen",
+      "description": "Leest het weekprogramma van één zone of het warm water en geeft het terug als antwoord.",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Entiteit van de ingebouwde evohome-integratie (bijvoorbeeld climate.woonkamer of water_heater.…), de zonenaam of het zone-ID."
+        }
+      }
+    },
+    "set_schedule": {
+      "name": "Programma instellen",
+      "description": "Controleert en schrijft het weekprogramma van één zone of het warm water. Dagen die je weglaat blijven zoals ze zijn. Het huidige programma wordt eerst in een back-upbestand opgeslagen.",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Entiteit van de ingebouwde evohome-integratie, de zonenaam of het zone-ID."
+        },
+        "schedule": {
+          "name": "Programma",
+          "description": "Per dag (monday … sunday) een lijst van 1–6 schakelpunten met time (UU:MM, in stappen van 10 minuten) en temperature (stappen van 0,5 °C), of state on/off voor warm water."
+        },
+        "validate_only": {
+          "name": "Alleen controleren",
+          "description": "Controleer het programma en toon het resultaat, zonder iets te schrijven."
+        }
+      }
+    },
+    "backup_schedules": {
+      "name": "Programma's back-uppen",
+      "description": "Slaat de programma's van alle zones en het warm water op in een bestand in de map evohome_schedule van je configuratie."
+    },
+    "restore_schedules": {
+      "name": "Programma's terugzetten",
+      "description": "Zet de programma's uit een back-upbestand terug. Alleen zones die verschillen worden geschreven; de huidige programma's worden eerst geback-upt.",
+      "fields": {
+        "file": {
+          "name": "Bestand",
+          "description": "Naam van het back-upbestand in de map evohome_schedule, bijvoorbeeld backup-2026-12-05T14-30-00.json."
+        },
+        "zone": {
+          "name": "Zone",
+          "description": "Optioneel: alleen deze zone terugzetten (entiteit, naam of zone-ID)."
+        },
+        "validate_only": {
+          "name": "Alleen controleren",
+          "description": "Toon wat er teruggezet zou worden, zonder iets te schrijven."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Evohome Schedule is niet geladen. Controleer de integratie onder Settings > Devices & services."
+    },
+    "not_evohome_entity": {
+      "message": "{zone} is geen entiteit van de ingebouwde evohome-integratie."
+    },
+    "zone_not_found": {
+      "message": "Geen zone of warm water gevonden voor {zone}."
+    },
+    "auth_failed": {
+      "message": "Resideo accepteert de inloggegevens niet meer. Log opnieuw in onder Settings > Devices & services."
+    },
+    "rate_limited": {
+      "message": "Resideo kreeg te veel verzoeken. Wacht een paar minuten en probeer het opnieuw."
+    },
+    "write_failed": {
+      "message": "Het programma schrijven is mislukt ({reason}). Controleer het programma in de app; het vorige staat in het back-upbestand."
+    },
+    "cloud_error": {
+      "message": "Resideo is niet bereikbaar of gaf een onverwacht antwoord ({reason})."
+    },
+    "backup_failed": {
+      "message": "Het back-upbestand kon niet worden geschreven ({reason}). Er is niets gewijzigd."
+    },
+    "invalid_file": {
+      "message": "{file} is geen geldig back-upbestand van deze integratie."
+    },
+    "file_not_found": {
+      "message": "{file} staat niet in de map evohome_schedule."
+    },
+    "zone_not_in_backup": {
+      "message": "{zone} staat niet in {file}."
+    },
+    "not_a_schedule": {
+      "message": "Het programma moet een lijst van dagen zijn, bijvoorbeeld monday: [...]."
+    },
+    "unknown_day": {
+      "message": "Onbekende dag: {day}. Gebruik monday … sunday."
+    },
+    "missing_day": {
+      "message": "{day} ontbreekt in het programma."
+    },
+    "no_switchpoints": {
+      "message": "{day} heeft minstens één schakelpunt nodig."
+    },
+    "too_many_switchpoints": {
+      "message": "{day} heeft meer dan {max} schakelpunten."
+    },
+    "invalid_switchpoint": {
+      "message": "Een schakelpunt op {day} is onvolledig. Elk schakelpunt heeft time en temperature nodig (of state bij warm water)."
+    },
+    "invalid_time": {
+      "message": "Ongeldige tijd op {day}: {time}. Gebruik UU:MM in stappen van 10 minuten."
+    },
+    "invalid_temperature": {
+      "message": "Ongeldige temperatuur op {day} om {time}. Gebruik {min}–{max} °C in stappen van 0,5."
+    },
+    "invalid_state": {
+      "message": "Ongeldige warmwaterstand op {day} om {time}. Gebruik on of off."
+    },
+    "times_not_ascending": {
+      "message": "De tijden op {day} moeten oplopen en verschillend zijn."
+    }
+  }
+}
