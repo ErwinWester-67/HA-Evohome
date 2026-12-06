@@ -149,9 +149,9 @@ class ValidateTest(unittest.TestCase):
 
     def test_unknown_day(self):
         err = self.assertError(
-            "unknown_day", {"maandag": ZONE_WEEK["monday"]}, current=ZONE_WEEK
+            "unknown_day", {"funday": ZONE_WEEK["monday"]}, current=ZONE_WEEK
         )
-        self.assertEqual(err.placeholders, {"day": "maandag"})
+        self.assertEqual(err.placeholders, {"day": "funday"})
 
     def test_no_switchpoints(self):
         self.assertError("no_switchpoints", {"monday": []}, current=ZONE_WEEK)

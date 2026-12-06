@@ -23,27 +23,25 @@ WEEK = {d: day(("06:30", 20.0), ("22:00", 15.0)) for d in DAYS}
 
 class ParseTest(unittest.TestCase):
     def test_days(self):
-        self.assertEqual(parse_days("ma-vr"), list(DAYS[:5]))
-        self.assertEqual(parse_days("za,zo"), list(DAYS[5:]))
-        self.assertEqual(parse_days("alle"), list(DAYS))
-        self.assertEqual(parse_days("weekend"), list(DAYS[5:]))
         self.assertEqual(parse_days("mon-fri"), list(DAYS[:5]))
-        self.assertEqual(parse_days("maandag t/m woensdag"), list(DAYS[:3]))
-        self.assertEqual(parse_days("di en do"), ["tuesday", "thursday"])
-        self.assertEqual(parse_days("vr-ma"), ["monday", "friday", "saturday", "sunday"])
-        self.assertEqual(parse_days(["Zaterdag", "zo"]), list(DAYS[5:]))
-        self.assertEqual(parse_days("Werkdagen"), list(DAYS[:5]))
-        for bad in ("", "morgen", "ma-xx"):
+        self.assertEqual(parse_days("sat,sun"), list(DAYS[5:]))
+        self.assertEqual(parse_days("all"), list(DAYS))
+        self.assertEqual(parse_days("weekend"), list(DAYS[5:]))
+        self.assertEqual(parse_days("Weekdays"), list(DAYS[:5]))
+        self.assertEqual(parse_days("monday-wednesday"), list(DAYS[:3]))
+        self.assertEqual(parse_days("tue, thu"), ["tuesday", "thursday"])
+        self.assertEqual(parse_days("fri-mon"), ["monday", "friday", "saturday", "sunday"])
+        self.assertEqual(parse_days(["Saturday", "sun"]), list(DAYS[5:]))
+        # English only: other words are refused with a clear message.
+        for bad in ("", "tomorrow", "mon-xx", "ma-vr", "alle", "za,zo"):
             with self.assertRaises(PeriodError):
                 parse_days(bad)
 
     def test_times(self):
         self.assertEqual(parse_time("7"), 420)
         self.assertEqual(parse_time("7:30"), 450)
-        self.assertEqual(parse_time("07.30"), 450)
-        self.assertEqual(parse_time("7u"), 420)
         self.assertEqual(parse_time("24:00"), 1440)
-        for bad in ("7:05", "25:00", "x", "7:60", None):
+        for bad in ("7:05", "25:00", "x", "7:60", None, "07.30", "7u"):
             with self.assertRaises(PeriodError):
                 parse_time(bad)
 

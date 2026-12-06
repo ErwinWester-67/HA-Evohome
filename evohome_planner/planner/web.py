@@ -51,7 +51,10 @@ def schedule_msg(err: ScheduleError) -> Msg:
 
 
 def lang(request: web.Request) -> str:
-    """Language of a request: ?lang=, the page's header, else Home Assistant's."""
+    """Language of a request: ?lang=, the page's header, else Home Assistant's.
+    The API for scripts is always English (see _api)."""
+    if request.get("api"):
+        return "en"
     wanted = request.query.get("lang") or request.headers.get("X-Planner-Lang")
     return pick(wanted, pick(request.app[HA_KEY].language))
 
@@ -359,14 +362,11 @@ async def api_restore(request: web.Request) -> web.Response:
 
 
 # --- API for Home Assistant scripts (and later Assist) -----------------
-# Simple fields, Dutch or English; every answer has a "message" in the
-# language of the request (?lang=, else Home Assistant's language).
+# An English API: input (field names and values) and answers, including the
+# "message" for people, are always English, whatever the page language is.
 
-_DURATION = re.compile(r"^(\d+(?:[.,]\d+)?)\s*(m|min|minuten|minutes|u|uur|h|hour|hours)?$")
-_DURATION_WORDS = {
-    "standaard": DEFAULT, "default": DEFAULT,
-    "uit": OFF, "off": OFF, "geen": OFF, "none": OFF,
-}
+_DURATION = re.compile(r"^(\d+(?:\.\d+)?)\s*(m|min|h)?$")
+_DURATION_WORDS = {"default": DEFAULT, "off": OFF}
 
 
 def _field(body: dict, *names: str):
@@ -417,6 +417,7 @@ async def _body(request: web.Request) -> dict:
 def _api(handler):
     """Turn _ApiError, PeriodError and friends into a JSON answer with a message."""
     async def wrapped(request: web.Request) -> web.Response:
+        request["api"] = True  # always English
         try:
             return await handler(request)
         except _ApiError as err:
@@ -443,9 +444,8 @@ async def api_zones(request: web.Request) -> web.Response:
             "until": ha.local(z.until).isoformat(timespec="seconds") if z.until else None,
             "choice": store.zone_choice(z.zone_id), "minutes": store.zone_minutes(z.zone_id),
         })
-    language = lang(request)
     names = ", ".join(z["name"] for z in zones)
-    return web.json_response({"zones": zones, "message": names, "language": language})
+    return web.json_response({"zones": zones, "message": names})
 
 
 @_api
@@ -465,7 +465,7 @@ async def api_zone_schedule(request: web.Request) -> web.Response:
 
 @_api
 async def api_schedule_propose(request: web.Request) -> web.Response:
-    """{"zone", "days", "from", "to", "temperature"} (or zone, dagen, van, tot, temperatuur)."""
+    """{"zone", "days", "from", "to", "temperature"}."""
     body = await _body(request)
     zone_id = _find_zone(request, _field(body, "zone"))
     child = request.app[EVOHOME_KEY].child(zone_id)
@@ -473,12 +473,12 @@ async def api_schedule_propose(request: web.Request) -> web.Response:
         raise _ApiError(msg("not_for_hot_water"))
     if child.schedule is None:
         raise _ApiError(msg("not_fetched"), 503)
-    days = parse_days(_field(body, "days", "dagen"))
-    start = parse_time(_field(body, "from", "van"))
-    end = parse_time(_field(body, "to", "tot"))
+    days = parse_days(_field(body, "days"))
+    start = parse_time(_field(body, "from"))
+    end = parse_time(_field(body, "to"))
     try:
-        temperature = float(str(_field(body, "temperature", "temperatuur")).replace(",", "."))
-    except ValueError:
+        temperature = float(_field(body, "temperature"))
+    except (TypeError, ValueError):
         raise _ApiError(msg("invalid_input_detail", detail="temperature")) from None
     new = apply_period(child.schedule, days, start, end, temperature)
     change = _make_change(request, zone_id, new)
@@ -523,8 +523,7 @@ def _parse_duration(value) -> int | str:
         return DURATIONS[text]
     match = _DURATION.match(text)
     if match:
-        number = float(match.group(1).replace(",", "."))
-        return round(number * (60 if match.group(2) in ("u", "uur", "h", "hour", "hours") else 1))
+        return round(float(match.group(1)) * (60 if match.group(2) == "h" else 1))
     raise _ApiError(msg("bad_duration", duration=str(value)))
 
 
@@ -532,14 +531,14 @@ def _parse_duration(value) -> int | str:
 async def api_settings_duration(request: web.Request) -> web.Response:
     """{"duration": "2h"} sets the default; with "zone" it sets that zone."""
     body = await _body(request)
-    choice = _parse_duration(_field(body, "duration", "duur"))
+    choice = _parse_duration(_field(body, "duration"))
     store = request.app[STORE_KEY]
     guard = request.app[GUARD_KEY]
     zone = body.get("zone")
     language = lang(request)
     if zone in (None, ""):
         if choice not in DEFAULT_CHOICES:
-            raise _ApiError(msg("bad_duration", duration=str(body.get("duration", body.get("duur")))))
+            raise _ApiError(msg("bad_duration", duration=str(body.get("duration"))))
         store.set_default_minutes(int(choice))
         message = msg("duration_default_set", minutes=store.default_minutes)
     else:
@@ -547,7 +546,7 @@ async def api_settings_duration(request: web.Request) -> web.Response:
         if zone_id not in guard.zones:
             raise _ApiError(msg("unknown_zone"), 404)
         if choice not in ZONE_CHOICES:
-            raise _ApiError(msg("bad_duration", duration=str(body.get("duration", body.get("duur")))))
+            raise _ApiError(msg("bad_duration", duration=str(body.get("duration"))))
         store.set_zone_choice(zone_id, choice)
         if choice == OFF:
             text = msg("choice_off")
@@ -596,7 +595,7 @@ def create_app(
     app.router.add_get("/api/backups", api_backups)
     app.router.add_get("/api/backups/{name}", api_backup)
     app.router.add_post("/api/backups/{name}/restore", api_restore)
-    # API for Home Assistant scripts (see examples/ha-scripts.yaml)
+    # API for Home Assistant scripts (see examples/packages/evohome_planner.yaml)
     app.router.add_get("/api/zones", api_zones)
     app.router.add_get("/api/schedule/{zone}", api_zone_schedule)
     app.router.add_post("/api/schedule/propose", api_schedule_propose)

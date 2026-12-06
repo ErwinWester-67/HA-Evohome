@@ -23,25 +23,20 @@ from typing import Any
 
 from .schedule import DAYS, STEP_MINUTES, Schedule
 
+# Input is English only, like most APIs (the caller translates, e.g. Assist).
 DAY_WORDS = {
-    "monday": ("ma", "maa", "maan", "maandag", "mo", "mon", "monday"),
-    "tuesday": ("di", "din", "dins", "dinsdag", "tu", "tue", "tues", "tuesday"),
-    "wednesday": ("wo", "woe", "woens", "woensdag", "we", "wed", "wednesday"),
-    "thursday": ("do", "don", "dond", "donderdag", "th", "thu", "thur", "thurs", "thursday"),
-    "friday": ("vr", "vrij", "vrijdag", "fr", "fri", "friday"),
-    "saturday": ("za", "zat", "zaterdag", "sa", "sat", "saturday"),
-    "sunday": ("zo", "zon", "zondag", "su", "sun", "sunday"),
+    "monday": ("mon", "monday"),
+    "tuesday": ("tue", "tues", "tuesday"),
+    "wednesday": ("wed", "wednesday"),
+    "thursday": ("thu", "thur", "thurs", "thursday"),
+    "friday": ("fri", "friday"),
+    "saturday": ("sat", "saturday"),
+    "sunday": ("sun", "sunday"),
 }
 _DAY_BY_WORD = {word: day for day, words in DAY_WORDS.items() for word in words}
-GROUPS = {
-    "alle": DAYS, "all": DAYS, "elke dag": DAYS, "iedere dag": DAYS, "every day": DAYS,
-    "dagelijks": DAYS, "daily": DAYS, "week": DAYS, "hele week": DAYS, "whole week": DAYS,
-    "werkdagen": DAYS[:5], "doordeweeks": DAYS[:5], "weekdays": DAYS[:5], "workdays": DAYS[:5],
-    "weekend": DAYS[5:], "weekenddagen": DAYS[5:],
-}
-_RANGE = re.compile(r"\s*(?:-|–|t/m|tot en met|tm|to|through|until|till)\s*")
-_SPLIT = re.compile(r"\s*(?:,|;|/|\ben\b|\band\b|&|\+)\s*")
-_TIME = re.compile(r"^(\d{1,2})(?:[:.h](\d{2}))?(?:\s*(?:uur|u|h))?$")
+GROUPS = {"all": DAYS, "weekdays": DAYS[:5], "weekend": DAYS[5:]}
+_SPLIT = re.compile(r"\s*,\s*")
+_TIME = re.compile(r"^(\d{1,2})(?::(\d{2}))?$")
 
 
 class PeriodError(ValueError):
@@ -54,13 +49,13 @@ class PeriodError(ValueError):
 
 
 def _day(word: str) -> str | None:
-    word = word.strip().lower().rstrip(".")
+    word = word.strip().lower()
     return _DAY_BY_WORD.get(word)
 
 
 def parse_days(text: Any) -> list[str]:
-    """ "ma-vr", "za,zo", "alle", "weekend", "mon-fri", "maandag t/m vrijdag",
-    or a list of those. Returns the days in week order."""
+    """ "mon-fri", "sat,sun", "weekdays", "weekend", "all", "monday",
+    or a list of those (any case). Returns the days in week order."""
     if isinstance(text, (list, tuple)):
         parts = [str(item) for item in text]
     else:
@@ -71,7 +66,6 @@ def parse_days(text: Any) -> list[str]:
         if part in GROUPS:
             found.update(GROUPS[part])
             continue
-        part = re.sub(r"\s*(?:t/m|tot en met)\s*", "-", part)  # before splitting on "/"
         for item in _SPLIT.split(part):
             item = item.strip()
             if not item:
@@ -79,10 +73,10 @@ def parse_days(text: Any) -> list[str]:
             if item in GROUPS:
                 found.update(GROUPS[item])
                 continue
-            ends = _RANGE.split(item)
+            ends = [end.strip() for end in item.split("-")]
             if len(ends) == 2 and _day(ends[0]) and _day(ends[1]):
                 a, b = DAYS.index(_day(ends[0])), DAYS.index(_day(ends[1]))
-                if a > b:  # e.g. vr-ma: over the weekend
+                if a > b:  # e.g. fri-mon: over the weekend
                     found.update(DAYS[a:] + DAYS[: b + 1])
                 else:
                     found.update(DAYS[a : b + 1])
@@ -96,7 +90,7 @@ def parse_days(text: Any) -> list[str]:
 
 
 def parse_time(text: Any) -> int:
-    """ "7", "7:30", "07.30", "7u", "24:00" -> minutes after midnight."""
+    """ "7", "7:30", "07:30", "24:00" -> minutes after midnight."""
     match = _TIME.match(str(text if text is not None else "").strip().lower())
     if not match:
         raise PeriodError("bad_time", time=str(text))

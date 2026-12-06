@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.1
+
+- The API for scripts is an English API, as is usual (like Home Assistant's
+  own services): input and answers, including `message`, are always English.
+  Days `mon-fri`, `sat,sun`, `weekdays`, `weekend`, `all`; duration
+  `default`/`off`; field names `days`, `from`, `to`, `temperature`,
+  `duration`. Other input gets a clear error with the allowed values.
+  `?lang=` no longer applies to it; the web page keeps its own language.
+- The examples are now one Home Assistant package, `examples/packages/evohome_planner.yaml`
+  (REST commands and scripts together, in English), instead of
+  `examples/ha-scripts.yaml`.
+  Selectors are written out in full (Home Assistant refused the short form),
+  and applying waits up to 120 seconds (a backup of all zones comes first).
+
 ## 0.5.0
 
 - API for Home Assistant scripts (and later Assist): list zones, read a

@@ -1,0 +1,254 @@
+# Evohome Planner – Home Assistant package
+#
+# Everything Home Assistant needs to use the app's API, in one file:
+# REST commands and scripts. Install:
+#
+#   1. Copy this file to /config/packages/evohome_planner.yaml
+#      (in Studio Code Server: the folder "packages" next to configuration.yaml;
+#      create it if it does not exist).
+#   2. Once, in configuration.yaml (merge with an existing "homeassistant:" key):
+#
+#        homeassistant:
+#          packages: !include_dir_named packages
+#
+#   3. Developer tools → YAML → Check configuration, then restart Home Assistant.
+#
+# Only Home Assistant itself may call the API (not other devices on your
+# network). It is an English API, like Home Assistant's own services: field
+# names, values and answers are English. Every answer has a "message": a
+# short text for a notification or for Assist.
+#
+# Changing a schedule always takes two steps, just like in the web page:
+#   1. propose -> the app answers with what would change (nothing is written)
+#   2. apply   -> only then the schedule is written, after a backup
+# A proposal is valid for 30 minutes.
+
+# The REST commands are building blocks for the scripts below. Use the scripts
+# (Developer tools → Actions → "Evohome Planner: ..."); called on their own
+# without data, a REST command only gets an error back from the app.
+rest_command:
+  # Zones with their state and guard setting.
+  evohome_planner_zones:
+    url: "http://local-evohome-planner:8099/api/zones"
+    method: get
+    timeout: 30
+
+  # The weekly schedule of one zone (also as text in "message").
+  evohome_planner_schedule:
+    url: "http://local-evohome-planner:8099/api/schedule/{{ zone | default('') | urlencode }}"
+    method: get
+    timeout: 30
+
+  # Propose a period.
+  #   zone:        name ("Living room"), entity id ("climate.living_room") or zone id
+  #   days:        "mon-fri", "sat,sun", "weekdays", "weekend", "all", "tue,thu",
+  #                "monday-wednesday", "fri" (any case)
+  #   start / end: "07:00", "22:30"; end may be "24:00" (no periods over midnight)
+  #   temperature: 5 to 35, steps of 0.5
+  evohome_planner_propose:
+    url: "http://local-evohome-planner:8099/api/schedule/propose"
+    method: post
+    timeout: 30
+    content_type: "application/json"
+    payload: >-
+      {"zone": {{ zone | default('') | string | tojson }},
+       "days": {{ days | default('') | string | tojson }},
+       "from": {{ start | default('') | string | tojson }},
+       "to": {{ end | default('') | string | tojson }},
+       "temperature": {{ temperature | default('') | string | tojson }}}
+
+  # Apply a proposal (id from the answer of propose).
+  evohome_planner_apply:
+    url: "http://local-evohome-planner:8099/api/schedule/apply/{{ proposal_id | default('none') }}"
+    method: post
+    # Applying takes a while: a fresh backup of all zones, writing, waiting for
+    # evohome and reading back (often 20-40 seconds).
+    timeout: 120
+
+  # Fallback time of the guard. Without zone: the default (30m, 1h, 2h, 3h, 4h).
+  # With zone: 30m, 1h, 2h, 3h, 4h, "default" or "off".
+  evohome_planner_duration:
+    url: "http://local-evohome-planner:8099/api/settings/duration"
+    method: post
+    timeout: 30
+    content_type: "application/json"
+    payload: >-
+      {% set zone = zone | default('') %}{% set duration = duration | default('') | string %}
+      {% if zone %}{"zone": {{ zone | string | tojson }}, "duration": {{ duration | tojson }}}
+      {% else %}{"duration": {{ duration | tojson }}}{% endif %}
+
+# The descriptions and fields are written so that Assist (or an LLM
+# conversation agent) can understand and use the scripts later.
+script:
+  evohome_planner_propose_schedule:
+    alias: "Evohome Planner: propose schedule change"
+    description: >-
+      Proposes a change to the weekly schedule of one evohome zone: on the
+      chosen days, between start and end, the chosen temperature. Nothing is
+      changed yet; the answer describes the change and gives an id to apply it
+      with evohome_planner_apply_proposal.
+    fields:
+      zone:
+        description: "Name of the zone, for example Living room"
+        required: true
+        selector:
+          text:
+      days:
+        description: >-
+          Days: mon-fri, sat,sun, all, or single days like tue,thu
+          (mon tue wed thu fri sat sun)
+        required: true
+        example: "mon-fri"
+        selector:
+          select:
+            custom_value: true
+            options:
+              - label: "Monday to Friday"
+                value: "mon-fri"
+              - label: "Weekend"
+                value: "sat,sun"
+              - label: "Every day"
+                value: "all"
+              - label: "Monday"
+                value: "mon"
+              - label: "Tuesday"
+                value: "tue"
+              - label: "Wednesday"
+                value: "wed"
+              - label: "Thursday"
+                value: "thu"
+              - label: "Friday"
+                value: "fri"
+              - label: "Saturday"
+                value: "sat"
+              - label: "Sunday"
+                value: "sun"
+      start_time:
+        description: "Start time, for example 07:00"
+        required: true
+        example: "07:00"
+        selector:
+          time:
+      end_time:
+        description: "End time, for example 09:00 (24:00 = midnight)"
+        required: true
+        example: "09:00"
+        selector:
+          time:
+      temperature:
+        description: "Temperature in °C (5 to 35, steps of 0.5)"
+        required: true
+        example: 20
+        selector:
+          number:
+            min: 5
+            max: 35
+            step: 0.5
+            unit_of_measurement: "°C"
+    sequence:
+      - action: rest_command.evohome_planner_propose
+        data:
+          zone: "{{ zone }}"
+          days: "{{ days }}"
+          # The time selector gives "07:00:00"; the API wants "07:00".
+          start: "{{ start_time[:5] }}"
+          end: "{{ end_time[:5] }}"
+          temperature: "{{ temperature }}"
+        response_variable: response
+      - variables:
+          result:
+            ok: "{{ response.status == 200 }}"
+            id: "{{ response.content.id if response.status == 200 else '' }}"
+            message: "{{ response.content.message if response.status == 200 else response.content.error }}"
+      - action: persistent_notification.create
+        data:
+          title: "Evohome Planner: proposal"
+          message: >-
+            {{ result.message }}
+            {% if result.id %}
+
+            To apply: run script evohome_planner_apply_proposal with id {{ result.id }}.{% endif %}
+      - stop: "done"
+        response_variable: result
+
+  evohome_planner_apply_proposal:
+    alias: "Evohome Planner: apply proposed schedule change"
+    description: >-
+      Writes a proposal from evohome_planner_propose_schedule to evohome
+      (after a backup). Only use after confirmation.
+    fields:
+      id:
+        description: >-
+          Id of the proposal (not of a zone): the short code in the notification
+          of "propose schedule change", for example 3f9a1c07. Valid for 30 minutes.
+        required: true
+        selector:
+          text:
+    sequence:
+      - action: rest_command.evohome_planner_apply
+        data:
+          proposal_id: "{{ id }}"
+        response_variable: response
+      - action: persistent_notification.create
+        data:
+          title: "Evohome Planner: schedule"
+          message: "{{ response.content.message if response.status == 200 else response.content.error }}"
+
+  evohome_planner_set_duration:
+    alias: "Evohome Planner: set fallback time"
+    description: >-
+      Sets after how long a manual change falls back to the schedule: for one
+      zone, or without zone for the default duration.
+    fields:
+      zone:
+        description: "Name of the zone; empty = default duration"
+        required: false
+        selector:
+          text:
+      duration:
+        description: "30m, 1h, 2h, 3h, 4h, default or off (not guarded)"
+        required: true
+        example: "2h"
+        selector:
+          select:
+            options:
+              - label: "30 minutes"
+                value: "30m"
+              - label: "1 hour"
+                value: "1h"
+              - label: "2 hours"
+                value: "2h"
+              - label: "3 hours"
+                value: "3h"
+              - label: "4 hours"
+                value: "4h"
+              - label: "Default duration"
+                value: "default"
+              - label: "Off (not guarded)"
+                value: "off"
+    sequence:
+      - action: rest_command.evohome_planner_duration
+        data:
+          zone: "{{ zone | default('') }}"
+          duration: "{{ duration }}"
+        response_variable: response
+      - action: persistent_notification.create
+        data:
+          title: "Evohome Planner: fallback time"
+          message: "{{ response.content.message if response.status == 200 else response.content.error }}"
+
+# Example automation (put it in automations.yaml, or under "automation:" in
+# this package): on Friday afternoon, propose a warm living room for the
+# weekend evening, and show the proposal (it is not applied automatically).
+#
+# automation:
+#   - alias: "Evohome Planner: propose weekend evening"
+#     triggers:
+#       - trigger: time
+#         at: "16:00:00"
+#     conditions:
+#       - condition: time
+#         weekday: [fri]
+#     actions:
+#       - action: script.evohome_planner_propose_schedule
+#         data: { zone: "Woonkamer", days: "sat,sun", start_time: "19:00", end_time: "23:00", temperature: 21 }

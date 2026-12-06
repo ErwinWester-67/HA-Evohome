@@ -79,10 +79,28 @@ It uses `evohome.set_zone_override` (target: the zone's climate entity,
 ## API for Home Assistant scripts
 
 Home Assistant itself (not other devices on your network) can call the app at
-`http://local-evohome-planner:8099`. Ready-made `rest_command`s and scripts are
-in `examples/ha-scripts.yaml` in the repository. Every answer has a `message`:
-a short text in the language of `?lang=nl` / `?lang=en` (default: the language
-of Home Assistant), meant for a notification or for Assist.
+`http://local-evohome-planner:8099`. It is an English API, like Home
+Assistant's own services: field names, values and answers are always English,
+whatever language the web page uses. Every answer has a `message`, a short
+text meant for a notification or for Assist.
+
+Ready to use: the Home Assistant package `examples/packages/evohome_planner.yaml`
+in the repository, with the REST commands and three scripts in one file:
+
+1. Copy it to `/config/packages/evohome_planner.yaml` (create the folder
+   `packages` next to `configuration.yaml` if needed).
+2. Once, in `configuration.yaml` (merge with an existing `homeassistant:` key):
+
+   ```yaml
+   homeassistant:
+     packages: !include_dir_named packages
+   ```
+
+3. Developer tools → YAML → Check configuration, then restart Home Assistant.
+
+The scripts are then under Developer tools → Actions:
+`script.evohome_planner_propose_schedule`, `script.evohome_planner_apply_proposal`
+and `script.evohome_planner_set_duration`.
 
 | Request | What it does |
 |---|---|
@@ -94,12 +112,12 @@ of Home Assistant), meant for a notification or for Assist.
 
 `{zone}` and `"zone"` may be the name (any case), the entity id or the zone id.
 
-**Propose** – body `{"zone": "Woonkamer", "days": "ma-vr", "from": "07:00",
-"to": "09:00", "temperature": 20}` (Dutch keys `dagen`, `van`, `tot`,
-`temperatuur` also work).
+**Propose** – body `{"zone": "Woonkamer", "days": "mon-fri", "from": "07:00",
+"to": "09:00", "temperature": 20}`.
 
-- Days: `ma-vr`, `za,zo`, `weekend`, `alle`, `werkdagen`, `di en do`,
-  `maandag t/m woensdag`, or in English `mon-fri`, `all`, `weekdays`.
+- Days: `mon` … `sun` (or full names), ranges like `mon-fri`, lists like
+  `sat,sun` (or a JSON list), and `weekdays`, `weekend`, `all`. Any case.
+- Times: `HH:MM` in steps of 10 minutes; `to` may be `24:00`.
 - On those days, switchpoints between `from` and `to` are removed; at `from`
   the new temperature starts, at `to` the temperature that applied there
   before comes back. `to` may be `24:00`; a period over midnight is not
@@ -113,7 +131,7 @@ of Home Assistant), meant for a notification or for Assist.
 
 **Duration** – body `{"duration": "2h"}` sets the default (30m, 1h, 2h, 3h,
 4h); `{"zone": "Hal voordeur", "duration": "30m"}` sets one zone, which can
-also be `standaard`/`default` or `uit`/`off`.
+also be `default` or `off`.
 
 ## Data formats (established 2026-12-06)
 

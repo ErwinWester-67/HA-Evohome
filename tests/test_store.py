@@ -70,7 +70,7 @@ class StoreTest(unittest.TestCase):
         self.assertIsNone(Store(self.path, 180).own_until("1"))
 
     def test_corrupt_file(self):
-        self.path.write_text("{kapot", encoding="utf-8")
+        self.path.write_text("{broken", encoding="utf-8")
         self.assertTrue(Store(self.path, 180).dry_run)
 
 
