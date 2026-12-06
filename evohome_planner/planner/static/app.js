@@ -268,13 +268,13 @@ function choiceLabel(c) {
 function renderSettings() {
   const s = app.state.settings;
   $("dry-run").innerHTML = s.dry_run
-    ? `<p>${t("settings.dry_on")} <button class="small" data-action="dry-off">${esc(t("settings.dry_on_button"))}</button></p>`
-    : `<p>${t("settings.dry_off")} <button class="small secondary" data-action="dry-on">${esc(t("settings.dry_off_button"))}</button></p>`;
+    ? `<div class="row wrap"><span>${t("settings.dry_on")}</span> <button class="small" data-action="dry-off">${esc(t("settings.dry_on_button"))}</button></div>`
+    : `<div class="row wrap"><span>${t("settings.dry_off")}</span> <button class="small secondary" data-action="dry-on">${esc(t("settings.dry_off_button"))}</button></div>`;
   $("default-minutes").innerHTML = s.default_choices
     .map((m) => `<option value="${m}" ${m === s.default_minutes ? "selected" : ""}>${fmtMinutes(m)}</option>`).join("");
   $("default-source").textContent = t(s.default_from_option ? "settings.default_from_option" : "settings.default_here");
   $("zone-settings").innerHTML = app.state.zones.length
-    ? `<table>${app.state.zones.map((z) => `<tr><td>${esc(z.name)}</td><td>
+    ? `<table class="zone-table">${app.state.zones.map((z) => `<tr><td>${esc(z.name)}</td><td>
         <select data-zone-choice="${esc(z.zone_id)}">${s.zone_choices.map((c) =>
           `<option value="${c}" ${String(c) === String(z.choice) ? "selected" : ""}>${esc(choiceLabel(c))}</option>`).join("")}
         </select></td></tr>`).join("")}</table>`

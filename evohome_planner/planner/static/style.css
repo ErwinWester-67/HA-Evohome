@@ -130,6 +130,17 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
            vertical-align: -2px; margin-right: 6px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* settings */
+.note { font-size: .85rem; color: var(--muted); margin: 6px 0; }
+.note p { margin: 6px 0; }
+.example { font-size: .85rem; color: var(--muted); margin: 8px 0; padding: 8px 12px;
+           border-left: 3px solid var(--accent); background: var(--chip); border-radius: 0 8px 8px 0; }
+.setting { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+.setting h3 { margin: 0 0 8px; }
+.zone-table { width: auto; min-width: min(100%, 420px); }
+.zone-table td { padding: 3px 12px 3px 0; border: 0; vertical-align: middle; }
+.zone-table select { padding: 4px 8px; }
+
 /* help text */
 details.help { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; font-size: .92rem; }
 details.help summary { cursor: pointer; font-weight: 600; color: var(--accent); }

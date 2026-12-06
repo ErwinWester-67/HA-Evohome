@@ -74,16 +74,30 @@
   <section id="tab-instellingen" class="tab" hidden>
     <div class="card">
       <h2 data-i18n="settings.fallback_title"></h2>
-      <p data-i18n="settings.fallback_intro"></p>
-      <div id="dry-run"></div>
-      <div class="row wrap">
-        <label for="default-minutes" data-i18n="settings.default_label"></label>
-        <select id="default-minutes"></select>
-        <span id="default-source" class="muted small"></span>
-      </div>
-      <p class="muted small" data-i18n="settings.default_note"></p>
-      <h3 data-i18n="settings.per_zone"></h3>
-      <div id="zone-settings"></div>
+      <div class="note" data-i18n-html="settings.guard_intro"></div>
+      <div class="example" data-i18n-html="settings.guard_example"></div>
+      <p class="note" data-i18n="settings.guard_delay"></p>
+
+      <section class="setting">
+        <h3><label for="default-minutes" data-i18n="settings.default_label"></label></h3>
+        <div class="row wrap">
+          <select id="default-minutes"></select>
+          <span id="default-source" class="muted small"></span>
+        </div>
+        <p class="note" data-i18n="settings.default_note"></p>
+      </section>
+
+      <section class="setting">
+        <h3 data-i18n="settings.per_zone"></h3>
+        <p class="note" data-i18n="settings.per_zone_note"></p>
+        <div id="zone-settings"></div>
+      </section>
+
+      <section class="setting">
+        <h3 data-i18n="settings.dry_title"></h3>
+        <div id="dry-run"></div>
+        <p class="note" data-i18n-html="settings.dry_note"></p>
+      </section>
     </div>
     <div class="card">
       <h2 data-i18n="settings.language_title"></h2>

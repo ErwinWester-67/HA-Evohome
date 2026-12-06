@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.3
+
+- Settings page: the guard is explained with an example, explanations are in
+  smaller text, the parts (default duration, per zone, trial mode) are spaced
+  and separated, zones are listed closer together, and trial mode is at the
+  bottom with its own explanation.
+
 ## 0.5.2
 
 - The button for changes that are not applied yet is now called "Controleren en
