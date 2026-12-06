@@ -42,7 +42,7 @@ the last temperature of the previous day applies.
 - Tap a day to type times and temperatures exactly, add or remove switchpoints
   (at most 6 a day), or copy the day to other days.
 - **Deze zone kopiëren naar…** copies the whole week to other zones.
-- Nothing is written until **Voorvertoning** → **Toepassen**. The app then
+- Nothing is written until **Controleren en toepassen…** (Review and apply) → **Toepassen**. The app then
   makes a backup of all zones, writes, and reads back to check.
 - Tab **Back-ups**: view a backup or restore it (again with a preview).
 
@@ -59,7 +59,7 @@ follows the schedule of that moment.
 - **Trial mode** ("proefstand") is on after installation: the page and the log
   show what the guard would do, but the guard changes nothing. Turn it off on the
   page. Trial mode is only for the guard: schedules you change yourself (with
-  Preview → Apply, a backup first) and the API are written as usual.
+  Review and apply → Apply, a backup first) and the API are written as usual.
 - **Duration:** default from the app option (3 hours); change it on the page.
   Per zone: default, 30 min, 1, 2, 3, 4 hours, or off (zone is left alone).
   A new duration only applies to new changes.

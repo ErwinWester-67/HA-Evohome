@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2
+
+- The button for changes that are not applied yet is now called "Controleren en
+  toepassen…" (Review and apply…) instead of "Voorvertoning" (Preview); the bar
+  says the changes are not sent to evohome yet, and the window is called
+  "Wijzigingen controleren" (Review changes).
+
 ## 0.5.1
 
 - The API for scripts is an English API, as is usual (like Home Assistant's

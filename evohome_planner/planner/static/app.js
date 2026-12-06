@@ -579,7 +579,7 @@ $("preview").addEventListener("click", async () => {
   if (!changes.length) return;
   try {
     const proposal = await api("api/proposals", { method: "POST", body: { changes } });
-    showProposal(proposal, t("changes.preview"), () => { app.drafts = {}; });
+    showProposal(proposal, t("changes.preview_title"), () => { app.drafts = {}; });
   } catch (err) { toast(err.message, true); }
 });
 
