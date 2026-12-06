@@ -165,6 +165,77 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
         r = await self.client.get("/api/backups/..%2Fstate.json")
         self.assertEqual(r.status, 404)
 
+    # --- API for Home Assistant scripts ---
+
+    async def test_api_zones_and_schedule(self):
+        body = await (await self.client.get("/api/zones")).json()
+        self.assertEqual(body["zones"][0]["entity_id"], "climate.keuken")
+        self.assertEqual(body["message"], "Keuken")
+        for name in ("Keuken", "KEUKEN", "climate.keuken", "keuken", "7850499"):
+            r = await self.client.get(f"/api/schedule/{name}")
+            self.assertEqual(r.status, 200, name)
+        body = await r.json()
+        self.assertTrue(body["message"].startswith("Keuken:\nmaandag: 01:00 15,0°"))
+        r = await self.client.get("/api/schedule/zolder?lang=en")
+        self.assertEqual(r.status, 404)
+        self.assertEqual((await r.json())["error"], 'Zone "zolder" not found. Known zones: Keuken.')
+
+    async def test_api_propose_and_apply(self):
+        r = await self.client.post("/api/schedule/propose", json={
+            "zone": "keuken", "dagen": "ma", "van": "13:00", "tot": "15", "temperatuur": "18,5"})
+        self.assertEqual(r.status, 200)
+        proposal = await r.json()
+        self.assertIn("maandag: 01:00 15,0° · 23:00 15,0° → 01:00 15,0° · 13:00 18,5° · 15:00 15,0° · 23:00 15,0°",
+                      proposal["message"])
+        self.assertIn("nog een voorstel", proposal["message"])
+        self.assertEqual(self.device.writes, 0)
+        r = await self.client.post(f"/api/schedule/apply/{proposal['id']}?lang=en")
+        body = await r.json()
+        self.assertTrue(body["ok"], body)
+        self.assertEqual(body["message"], "Applied and checked.")
+        self.assertEqual(self.device.writes, 1)
+        schedule = await self.schedule()
+        self.assertEqual(schedule["monday"][1], {"time": "13:00", "temperature": 18.5})
+        r = await self.client.post(f"/api/schedule/apply/{proposal['id']}")
+        self.assertEqual(r.status, 404)
+
+    async def test_api_propose_errors(self):
+        cases = [
+            ({"zone": "keuken", "days": "ma", "from": "9", "to": "7", "temperature": 20}, "eindtijd"),
+            ({"zone": "keuken", "days": "morgen", "from": "7", "to": "9", "temperature": 20}, "Onbekende dagen"),
+            ({"zone": "keuken", "days": "ma", "from": "7:05", "to": "9", "temperature": 20}, "Ongeldige tijd"),
+            ({"zone": "keuken", "days": "ma", "from": "7", "to": "9", "temperature": 50}, "temperatuur moet tussen"),
+            ({"zone": "keuken", "days": "ma", "from": "7", "to": "9"}, "Ontbreekt: temperature"),
+        ]
+        for body, text in cases:
+            r = await self.client.post("/api/schedule/propose", json=body)
+            self.assertEqual(r.status, 400, body)
+            self.assertIn(text, (await r.json())["error"])
+
+    async def test_api_duration(self):
+        r = await self.client.post("/api/settings/duration", json={"zone": "Keuken", "duration": "1h"})
+        self.assertEqual((await r.json())["message"], "Keuken: valt terug na 1 uur.")
+        r = await self.client.post("/api/settings/duration", json={"zone": "Keuken", "duur": "uit"})
+        self.assertEqual((await r.json())["message"], "Keuken: wordt niet bewaakt.")
+        body = await (await self.client.get("/api/zones")).json()
+        self.assertEqual(body["zones"][0]["choice"], "off")
+        r = await self.client.post("/api/settings/duration?lang=en", json={"duration": "2h"})
+        self.assertEqual((await r.json())["message"], "The default duration is now 2 h.")
+        r = await self.client.post("/api/settings/duration", json={"duration": "5h"})
+        self.assertEqual(r.status, 400)
+
+    def test_ha_core_only_for_the_api(self):
+        from unittest.mock import Mock
+        async def handler(request):
+            return web_mod.web.Response(text="ok")
+        async def call(path):
+            request = Mock(remote="172.30.32.1", path=path)
+            return await web_mod.only_ingress(request, handler)
+        import asyncio
+        self.assertEqual(asyncio.run(call("/api/zones")).text, "ok")
+        with self.assertRaises(web_mod.web.HTTPForbidden):
+            asyncio.run(call("/"))
+
 
 if __name__ == "__main__":
     unittest.main()

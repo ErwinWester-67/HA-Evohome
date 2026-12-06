@@ -45,3 +45,5 @@ Later this repository can also be added as an app repository on GitHub
 - `tests/` – unit tests: `python -m unittest discover -s tests -v`
   (the tests for `planner/ha.py` need `aiohttp` and are skipped without it)
 - `tools/` – stand-alone scripts to check the account and the data format
+- `examples/ha-scripts.yaml` – `rest_command`s and scripts that use the app's API
+- `assets/icon.svg` – source of the icon and logo

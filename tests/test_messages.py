@@ -25,8 +25,8 @@ class MessagesTest(unittest.TestCase):
 
     def test_values_are_translated(self):
         m = msg("act_dry_manual", temp=20.5, minutes=180, time="17:14")
-        self.assertEqual(m.text("nl"), "Proefstand: handmatige wijziging naar 20,5 °C; zou een override van 3 uur zetten (tot 17:14)")
-        self.assertEqual(m.text("en"), "Trial mode: manual change to 20.5 °C; would set an override of 3 h (until 17:14)")
+        self.assertEqual(m.text("nl"), "Proefstand bewaker: handmatige wijziging naar 20,5 °C; zou een override van 3 uur zetten (tot 17:14)")
+        self.assertEqual(m.text("en"), "Guard trial mode: manual change to 20.5 °C; would set an override of 3 h (until 17:14)")
         self.assertEqual(msg("note_would_set", minutes=30).text("nl"), "zou 30 min zetten")
         self.assertEqual(
             msg("invalid_temperature", day="monday", time="06:00", min="5.0", max="35.0").text("nl"),

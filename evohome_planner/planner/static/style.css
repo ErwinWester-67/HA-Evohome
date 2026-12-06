@@ -99,6 +99,8 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .ticks div { position: relative; height: 16px; font-size: .7rem; color: var(--muted); }
 .ticks span { position: absolute; transform: translateX(-50%); }
 .day-editor { margin: 8px 0 14px 42px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.day-editor .row.space { margin-bottom: 8px; }
+button.icon { min-width: 32px; font-size: 1rem; line-height: 1; }
 .point { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
 .point input[type=time] { width: 7.5em; } .point input[type=number] { width: 5.5em; }
 .checks { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 8px 0; }

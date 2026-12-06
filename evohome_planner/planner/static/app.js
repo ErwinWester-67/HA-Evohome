@@ -399,7 +399,8 @@ function dayEditorHtml(day, points, zone) {
   const others = DAYS.filter((d) => d !== day)
     .map((d) => `<label><input type="checkbox" value="${d}" data-copy-day> ${esc(dayShort(d))}</label>`).join("");
   return `<div class="day-editor" data-editor="${day}">
-    <b>${esc(dayLong(day))}</b>
+    <div class="row space"><b>${esc(dayLong(day))}</b>
+      <button class="small secondary icon" data-close title="${esc(t("common.close"))}" aria-label="${esc(t("common.close"))}">✕</button></div>
     ${rows}
     <div class="row wrap">
       <button class="small secondary" data-add ${points.length >= MAX_POINTS ? "disabled" : ""}>${esc(t("editor.add"))}</button>
@@ -759,6 +760,10 @@ $("language").addEventListener("change", async (e) => {
 });
 // "Automatic" follows a change of language in Home Assistant.
 setInterval(() => { if (languageChoice() === "auto" && autoLanguage() !== LANG && LANGUAGES[autoLanguage()]) setLanguage().then(loadAll); }, 5000);
+// Escape closes the editor of a day.
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && app.openDay && !$("dialog").open) { app.openDay = null; renderEditor(); }
+});
 $("refresh").addEventListener("click", () => loadAll().then(() => toast(t("header.refresh_done"))));
 window.addEventListener("beforeunload", (e) => { if (changedZones().length) { e.preventDefault(); e.returnValue = ""; } });
 showTab();

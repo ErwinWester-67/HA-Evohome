@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+- API for Home Assistant scripts (and later Assist): list zones, read a
+  schedule, propose a period ("ma-vr 07:00-09:00 20 °C"), apply a proposal,
+  set the fallback time. Every answer has a short `message` in Dutch or
+  English. Home Assistant may call the API at
+  `http://local-evohome-planner:8099`; the web page stays ingress-only.
+- Examples with `rest_command`s and scripts: `examples/ha-scripts.yaml`.
+- The editor of a day has a ✕ at the top right to close it; Esc also works.
+- Trial mode is called "guard trial mode" everywhere, and the page says it
+  does not apply to schedules.
+
 ## 0.4.0
 
 - The page is available in Dutch and English. Settings → Language: automatic

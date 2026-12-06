@@ -57,7 +57,9 @@ sees the change. Switchpoints during that time are ignored; afterwards the zone
 follows the schedule of that moment.
 
 - **Trial mode** ("proefstand") is on after installation: the page and the log
-  show what the guard would do, but nothing is changed. Turn it off on the page.
+  show what the guard would do, but the guard changes nothing. Turn it off on the
+  page. Trial mode is only for the guard: schedules you change yourself (with
+  Preview → Apply, a backup first) and the API are written as usual.
 - **Duration:** default from the app option (3 hours); change it on the page.
   Per zone: default, 30 min, 1, 2, 3, 4 hours, or off (zone is left alone).
   A new duration only applies to new changes.
@@ -73,6 +75,45 @@ follows the schedule of that moment.
 
 It uses `evohome.set_zone_override` (target: the zone's climate entity,
 `setpoint`, `duration` up to 1 day) of the built-in integration.
+
+## API for Home Assistant scripts
+
+Home Assistant itself (not other devices on your network) can call the app at
+`http://local-evohome-planner:8099`. Ready-made `rest_command`s and scripts are
+in `examples/ha-scripts.yaml` in the repository. Every answer has a `message`:
+a short text in the language of `?lang=nl` / `?lang=en` (default: the language
+of Home Assistant), meant for a notification or for Assist.
+
+| Request | What it does |
+|---|---|
+| `GET /api/zones` | Zones with state and guard setting |
+| `GET /api/schedule/{zone}` | Weekly schedule of one zone (also as text) |
+| `POST /api/schedule/propose` | Propose a period; writes nothing |
+| `POST /api/schedule/apply/{id}` | Apply a proposal (backup first, then write and read back) |
+| `POST /api/settings/duration` | Fallback time of a zone, or the default |
+
+`{zone}` and `"zone"` may be the name (any case), the entity id or the zone id.
+
+**Propose** – body `{"zone": "Woonkamer", "days": "ma-vr", "from": "07:00",
+"to": "09:00", "temperature": 20}` (Dutch keys `dagen`, `van`, `tot`,
+`temperatuur` also work).
+
+- Days: `ma-vr`, `za,zo`, `weekend`, `alle`, `werkdagen`, `di en do`,
+  `maandag t/m woensdag`, or in English `mon-fri`, `all`, `weekdays`.
+- On those days, switchpoints between `from` and `to` are removed; at `from`
+  the new temperature starts, at `to` the temperature that applied there
+  before comes back. `to` may be `24:00`; a period over midnight is not
+  possible (make two).
+- A period until 24:00 also changes the start of the next day (before its
+  first switchpoint the previous day's last temperature applies); the app then
+  adds a switchpoint at 00:00 on that day, so its night stays as it was.
+- At most 6 switchpoints per day; otherwise the proposal is refused.
+- The answer contains `id`, `summary` and `message`. A proposal is valid for
+  30 minutes and is applied only with `apply`.
+
+**Duration** – body `{"duration": "2h"}` sets the default (30m, 1h, 2h, 3h,
+4h); `{"zone": "Hal voordeur", "duration": "30m"}` sets one zone, which can
+also be `standaard`/`default` or `uit`/`off`.
 
 ## Data formats (established 2026-12-06)
 

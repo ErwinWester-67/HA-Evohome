@@ -1,9 +1,10 @@
 """Web server behind Home Assistant ingress.
 
-Only the Supervisor (ingress) may connect. The page (static/) talks to the
-JSON API below with relative URLs, because ingress serves everything under
-/api/hassio_ingress/<token>/. Open pages get a push over /ws when something
-changes.
+Only the Supervisor (ingress) may connect, and Home Assistant itself for the
+API (scripts, rest_command: http://local-evohome-planner:8099/api/...). The
+page (static/) talks to the JSON API below with relative URLs, because ingress
+serves everything under /api/hassio_ingress/<token>/. Open pages get a push
+over /ws when something changes.
 """
 
 from __future__ import annotations
@@ -20,15 +21,18 @@ from . import backups
 from .evohome import Evohome, EvohomeUnavailable
 from .guard import Action, Guard
 from .ha import HomeAssistant
-from .messages import Msg, msg, pick
+from .messages import Msg, day_name, describe_points, msg, pick
+from .options import DURATIONS
+from .period import PeriodError, apply_period, parse_days, parse_time
 from .proposals import Change, Proposals
 from .push import Push
 from .schedule import ScheduleError, validate
-from .store import DEFAULT_CHOICES, ZONE_CHOICES, Store
+from .store import DEFAULT, DEFAULT_CHOICES, OFF, ZONE_CHOICES, Store
 
 _LOGGER = logging.getLogger(__name__)
 
 INGRESS_IP = "172.30.32.2"
+HA_CORE_IP = "172.30.32.1"  # Home Assistant itself: only the /api/ routes
 PORT = 8099
 STATIC = Path(__file__).resolve().parent / "static"
 MANUAL_REFRESH_GAP = timedelta(minutes=2)
@@ -61,7 +65,8 @@ def allowed_ips() -> set[str]:
 
 @web.middleware
 async def only_ingress(request: web.Request, handler):
-    if request.remote not in allowed_ips():
+    from_core = request.remote == HA_CORE_IP and request.path.startswith("/api/")
+    if request.remote not in allowed_ips() and not from_core:
         _LOGGER.warning("Verzoek van %s geweigerd", request.remote)
         raise web.HTTPForbidden(text="Only through Home Assistant.")
     response = await handler(request)
@@ -353,6 +358,214 @@ async def api_restore(request: web.Request) -> web.Response:
     return web.json_response(proposal.as_dict(lang(request)))
 
 
+# --- API for Home Assistant scripts (and later Assist) -----------------
+# Simple fields, Dutch or English; every answer has a "message" in the
+# language of the request (?lang=, else Home Assistant's language).
+
+_DURATION = re.compile(r"^(\d+(?:[.,]\d+)?)\s*(m|min|minuten|minutes|u|uur|h|hour|hours)?$")
+_DURATION_WORDS = {
+    "standaard": DEFAULT, "default": DEFAULT,
+    "uit": OFF, "off": OFF, "geen": OFF, "none": OFF,
+}
+
+
+def _field(body: dict, *names: str):
+    for name in names:
+        if body.get(name) not in (None, ""):
+            return body[name]
+    raise _ApiError(msg("missing_field", field=names[0]))
+
+
+class _ApiError(Exception):
+    def __init__(self, message: Msg, status: int = 400) -> None:
+        super().__init__(str(message))
+        self.msg = message
+        self.status = status
+
+
+def _find_zone(request: web.Request, text) -> str:
+    """Zone id from a name (any case), entity_id or zone id."""
+    wanted = str(text or "").strip().lower()
+    guard = request.app[GUARD_KEY]
+    evohome = request.app[EVOHOME_KEY]
+    names: dict[str, str] = {}
+    for child in evohome.children.values():
+        names[child.id.lower()] = child.id
+        names[child.name.lower()] = child.id
+    for zone in guard.zones.values():
+        names[zone.zone_id.lower()] = zone.zone_id
+        names[zone.name.lower()] = zone.zone_id
+        names[zone.entity_id.lower()] = zone.zone_id
+        names[zone.entity_id.lower().removeprefix("climate.")] = zone.zone_id
+    if wanted in names:
+        return names[wanted]
+    known = sorted({_zone_name(request, z, c.name) for z, c in evohome.children.items()}
+                   | {z.name for z in guard.zones.values()})
+    raise _ApiError(msg("zone_not_found", zone=str(text or ""), zones=", ".join(known)), 404)
+
+
+async def _body(request: web.Request) -> dict:
+    try:
+        body = await request.json()
+    except ValueError:
+        raise _ApiError(msg("invalid_input")) from None
+    if not isinstance(body, dict):
+        raise _ApiError(msg("invalid_input"))
+    return body
+
+
+def _api(handler):
+    """Turn _ApiError, PeriodError and friends into a JSON answer with a message."""
+    async def wrapped(request: web.Request) -> web.Response:
+        try:
+            return await handler(request)
+        except _ApiError as err:
+            return bad(request, err.msg, err.status)
+        except PeriodError as err:
+            return bad(request, Msg(err.key, err.params))
+        except ScheduleError as err:
+            return bad(request, schedule_msg(err))
+        except EvohomeUnavailable as err:
+            return bad(request, err.msg, 503)
+    return wrapped
+
+
+@_api
+async def api_zones(request: web.Request) -> web.Response:
+    guard = request.app[GUARD_KEY]
+    store = request.app[STORE_KEY]
+    ha = request.app[HA_KEY]
+    zones = []
+    for z in sorted(guard.zones.values(), key=lambda z: z.name.lower()):
+        zones.append({
+            "zone_id": z.zone_id, "name": z.name, "entity_id": z.entity_id,
+            "mode": z.mode, "target": z.target, "current": z.current,
+            "until": ha.local(z.until).isoformat(timespec="seconds") if z.until else None,
+            "choice": store.zone_choice(z.zone_id), "minutes": store.zone_minutes(z.zone_id),
+        })
+    language = lang(request)
+    names = ", ".join(z["name"] for z in zones)
+    return web.json_response({"zones": zones, "message": names, "language": language})
+
+
+@_api
+async def api_zone_schedule(request: web.Request) -> web.Response:
+    zone_id = _find_zone(request, request.match_info["zone"])
+    child = request.app[EVOHOME_KEY].children.get(zone_id)
+    if child is None or child.schedule is None:
+        raise _ApiError(msg("not_fetched"), 503)
+    language = lang(request)
+    name = _zone_name(request, zone_id, child.name)
+    lines = [f"{day_name(language, d)}: {describe_points(language, pts)}" for d, pts in child.schedule.items()]
+    return web.json_response({
+        "zone_id": zone_id, "name": name, "dhw": child.dhw, "schedule": child.schedule,
+        "message": name + ":\n" + "\n".join(lines),
+    })
+
+
+@_api
+async def api_schedule_propose(request: web.Request) -> web.Response:
+    """{"zone", "days", "from", "to", "temperature"} (or zone, dagen, van, tot, temperatuur)."""
+    body = await _body(request)
+    zone_id = _find_zone(request, _field(body, "zone"))
+    child = request.app[EVOHOME_KEY].child(zone_id)
+    if child.dhw:
+        raise _ApiError(msg("not_for_hot_water"))
+    if child.schedule is None:
+        raise _ApiError(msg("not_fetched"), 503)
+    days = parse_days(_field(body, "days", "dagen"))
+    start = parse_time(_field(body, "from", "van"))
+    end = parse_time(_field(body, "to", "tot"))
+    try:
+        temperature = float(str(_field(body, "temperature", "temperatuur")).replace(",", "."))
+    except ValueError:
+        raise _ApiError(msg("invalid_input_detail", detail="temperature")) from None
+    new = apply_period(child.schedule, days, start, end, temperature)
+    change = _make_change(request, zone_id, new)
+    proposal = request.app[PROPOSALS_KEY].add([change], source="api")
+    language = lang(request)
+    data = proposal.as_dict(language)
+    hint = msg("proposal_hint").text(language) if proposal.changes else ""
+    data["message"] = f"{data['summary']}\n{hint}".strip()
+    return web.json_response(data)
+
+
+@_api
+async def api_schedule_apply(request: web.Request) -> web.Response:
+    proposals = request.app[PROPOSALS_KEY]
+    proposal = proposals.get(request.match_info["proposal_id"])
+    if proposal is None:
+        raise _ApiError(msg("proposal_gone"), 404)
+    proposals.remove(proposal.id)
+    language = lang(request)
+    if not proposal.changes:
+        return web.json_response({"ok": True, "backup": None, "problems": [],
+                                  "message": msg("no_changes").text(language)})
+    try:
+        path, problems = await request.app[EVOHOME_KEY].write(
+            [(c.zone_id, c.before, c.after) for c in proposal.changes]
+        )
+    except EvohomeUnavailable as err:
+        raise _ApiError(msg("nothing_written", error=err.msg), 503) from err
+    _LOGGER.info("Voorstel %s toegepast via de API", proposal.id)
+    request.app[PUSH_KEY].notify("schedules", "backups")
+    texts = [p.text(language) for p in problems]
+    message = msg("applied_problems", problems="; ".join(texts)) if problems else msg("applied")
+    return web.json_response({"ok": not problems, "backup": path.name, "problems": texts,
+                              "message": message.text(language)})
+
+
+def _parse_duration(value) -> int | str:
+    text = str(value).strip().lower()
+    if text in _DURATION_WORDS:
+        return _DURATION_WORDS[text]
+    if text in DURATIONS:
+        return DURATIONS[text]
+    match = _DURATION.match(text)
+    if match:
+        number = float(match.group(1).replace(",", "."))
+        return round(number * (60 if match.group(2) in ("u", "uur", "h", "hour", "hours") else 1))
+    raise _ApiError(msg("bad_duration", duration=str(value)))
+
+
+@_api
+async def api_settings_duration(request: web.Request) -> web.Response:
+    """{"duration": "2h"} sets the default; with "zone" it sets that zone."""
+    body = await _body(request)
+    choice = _parse_duration(_field(body, "duration", "duur"))
+    store = request.app[STORE_KEY]
+    guard = request.app[GUARD_KEY]
+    zone = body.get("zone")
+    language = lang(request)
+    if zone in (None, ""):
+        if choice not in DEFAULT_CHOICES:
+            raise _ApiError(msg("bad_duration", duration=str(body.get("duration", body.get("duur")))))
+        store.set_default_minutes(int(choice))
+        message = msg("duration_default_set", minutes=store.default_minutes)
+    else:
+        zone_id = _find_zone(request, zone)
+        if zone_id not in guard.zones:
+            raise _ApiError(msg("unknown_zone"), 404)
+        if choice not in ZONE_CHOICES:
+            raise _ApiError(msg("bad_duration", duration=str(body.get("duration", body.get("duur")))))
+        store.set_zone_choice(zone_id, choice)
+        if choice == OFF:
+            text = msg("choice_off")
+        elif choice == DEFAULT:
+            text = msg("choice_default", minutes=store.default_minutes)
+        else:
+            text = msg("choice_minutes", minutes=choice)
+        message = msg("duration_zone_set", zone=guard.zones[zone_id].name, choice=text)
+    _LOGGER.info("Duur via de API: %s", message)
+    if request.app[HA_KEY].connected.is_set():
+        try:
+            await guard.check_all()
+        except Exception:
+            _LOGGER.exception("Controle na wijziging mislukt")
+    request.app[PUSH_KEY].notify("state")
+    return web.json_response({"ok": True, "message": message.text(language)})
+
+
 def create_app(
     ha: HomeAssistant,
     version: str,
@@ -383,4 +596,10 @@ def create_app(
     app.router.add_get("/api/backups", api_backups)
     app.router.add_get("/api/backups/{name}", api_backup)
     app.router.add_post("/api/backups/{name}/restore", api_restore)
+    # API for Home Assistant scripts (see examples/ha-scripts.yaml)
+    app.router.add_get("/api/zones", api_zones)
+    app.router.add_get("/api/schedule/{zone}", api_zone_schedule)
+    app.router.add_post("/api/schedule/propose", api_schedule_propose)
+    app.router.add_post("/api/schedule/apply/{proposal_id}", api_schedule_apply)
+    app.router.add_post("/api/settings/duration", api_settings_duration)
     return app
