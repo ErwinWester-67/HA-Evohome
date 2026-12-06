@@ -141,7 +141,7 @@ script:
       temperature:
         description: "Temperature in °C (5 to 35, steps of 0.5)"
         required: true
-        example: 20
+        example: "20"
         selector:
           number:
             min: 5

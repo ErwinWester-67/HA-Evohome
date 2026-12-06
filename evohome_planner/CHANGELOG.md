@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.6
+
+- Package: the example temperature is a quoted string, so the Home Assistant
+  editor extension no longer reports a type error.
+
 ## 0.5.5
 
 - New card Settings → Scripts: download the Home Assistant package with the
