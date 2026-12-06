@@ -98,6 +98,8 @@ zou hebben gedaan. Klopt dat, zet de proefstand dan uit bij
 
 ## 5. Overzicht
 
+![Overzicht met zones en activiteit van de bewaker](images/nl/overview.png)
+
 Het tabblad **Overzicht** toont:
 
 - **Zones**: per kamer de temperatuur, wat er nu ingesteld is en of de kamer het
@@ -120,6 +122,8 @@ temperatuur van de vorige dag.
 
 ### Aanpassen
 
+![Weekschema met het dagpaneel open](images/nl/schedule.png)
+
 - **Bolletje verslepen**: verschuift een schakelmoment (in stappen van
   10 minuten).
 - **Op een dag tikken**: opent een paneel waarin je tijden en temperaturen
@@ -138,6 +142,8 @@ Een gewijzigde dag of zone krijgt een puntje (•). Onderaan verschijnt een balk
 browser.
 
 ### Toepassen
+
+![Wijzigingen controleren voor het toepassen](images/nl/review.png)
 
 1. Klik onderaan op **Controleren en toepassen…**.
 2. Je ziet per zone en per dag het oude schema (doorgestreept) en het nieuwe.
@@ -232,6 +238,8 @@ vaak bewust de temperatuur aanpast), kies dan bij **Instellingen → Per zone**
 voor **uit**.
 
 ## 9. Instellingen
+
+![Instellingen van de bewaker (donker thema)](images/nl/settings.png)
 
 - **Standaardduur**: hoe lang een handmatige wijziging mag blijven (30 minuten
   tot 4 uur). Geldt voor alle zones die op *standaard* staan.

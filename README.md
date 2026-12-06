@@ -16,6 +16,24 @@ A Home Assistant app for Honeywell evohome heating:
 The page follows your Home Assistant theme and is available in English and
 Dutch.
 
+## Screenshots
+
+**Overview** – every room at a glance, and what the guard did.
+
+![Overview with zones and guard activity](docs/images/overview.png)
+
+**Schedules** – drag the dots or tap a day to type times. Changes are only
+sent to evohome after you review them.
+
+![Weekly schedule with the day editor open](docs/images/schedule.png)
+
+![Reviewing the changes before applying them](docs/images/review.png)
+
+**Settings** – how long a manual change may stay, per room, with a trial mode
+to try it out first. Shown here in the dark theme.
+
+![Guard settings in the dark theme](docs/images/settings.png)
+
 > **Unofficial.** Not made, endorsed or supported by Honeywell or Resideo. It
 > uses the Total Connect Comfort service through
 > [evohome-async](https://github.com/zxdavb/evohome-async).

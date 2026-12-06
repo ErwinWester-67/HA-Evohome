@@ -94,6 +94,8 @@ If that looks right, turn trial mode off under **Settings → Trial mode**.
 
 ## 5. Overview
 
+![Overview with zones and guard activity](images/overview.png)
+
 The **Overview** tab shows:
 
 - **Zones**: per room the temperature, what is set now and whether the room
@@ -116,6 +118,8 @@ day still applies.
 
 ### Changing
 
+![Weekly schedule with the day editor open](images/schedule.png)
+
 - **Drag a dot**: moves a switchpoint (in steps of 10 minutes).
 - **Tap a day**: opens a panel where you type times and temperatures exactly,
   add a switchpoint (**+ switchpoint**) or remove one (✕). A day can have at
@@ -132,6 +136,8 @@ A changed day or zone gets a dot (•). A bar appears at the bottom: *"Not sent
 to evohome yet"*. Your changes are then only in your browser.
 
 ### Applying
+
+![Reviewing the changes before applying them](images/review.png)
 
 1. Click **Review and apply…** at the bottom.
 2. You see per zone and per day the old schedule (struck through) and the new
@@ -219,6 +225,8 @@ If a room should be left alone (for example a room where you often change the
 temperature on purpose), choose **off** under **Settings → Per zone**.
 
 ## 9. Settings
+
+![Guard settings (dark theme)](images/settings.png)
 
 - **Default duration**: how long a manual change may stay (30 minutes to
   4 hours). Applies to all zones set to *default*.
