@@ -3,9 +3,6 @@
 "use strict";
 
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
-const DAY_SHORT = { monday: "ma", tuesday: "di", wednesday: "wo", thursday: "do", friday: "vr", saturday: "za", sunday: "zo" };
-const DAY_LONG = { monday: "maandag", tuesday: "dinsdag", wednesday: "woensdag", thursday: "donderdag", friday: "vrijdag", saturday: "zaterdag", sunday: "zondag" };
-const MODE_NL = { FollowSchedule: "volgt schema", TemporaryOverride: "tijdelijk aangepast", PermanentOverride: "permanent aangepast" };
 const MAX_POINTS = 6;
 const STEP = 10; // minutes
 
@@ -19,6 +16,56 @@ const app = {
   live: false,
 };
 
+// ---------- language ----------
+// Texts are in static/i18n/<code>.json. To add a language: add a file there,
+// a line below, and the server texts in planner/messages.py.
+const LANGUAGES = { nl: "Nederlands", en: "English" };
+const VERSION = document.querySelector('meta[name="planner-version"]')?.content || "";
+const LANG_KEY = "evohome-planner.language"; // "auto" or a code, per browser
+let TEXT = {};      // texts of the chosen language
+let FALLBACK = {};  // English, for keys a language does not have (yet)
+let LANG = "en";
+
+function t(key, params = {}) {
+  const text = TEXT[key] ?? FALLBACK[key] ?? key;
+  return text.replace(/\{(\w+)\}/g, (all, name) => (name in params ? String(params[name]) : all));
+}
+const dayShort = (day) => t(`day.short.${day}`);
+const dayLong = (day) => t(`day.long.${day}`);
+
+function languageChoice() {
+  try { return localStorage.getItem(LANG_KEY) || "auto"; } catch { return "auto"; }
+}
+// The language of Home Assistant (through ingress the page is in a frame of HA), else of the browser.
+function autoLanguage() {
+  let wanted = "";
+  try { wanted = window.parent.document.querySelector("home-assistant")?.hass?.language || ""; } catch { /* outside HA */ }
+  for (const code of [wanted, ...(navigator.languages || [navigator.language])]) {
+    const short = String(code || "").slice(0, 2).toLowerCase();
+    if (LANGUAGES[short]) return short;
+  }
+  return "en";
+}
+async function loadTexts(code) {
+  const response = await fetch(`static/i18n/${code}.json?v=${encodeURIComponent(VERSION)}`);
+  if (!response.ok) throw new Error(`${code}: ${response.status}`);
+  return response.json();
+}
+async function setLanguage() {
+  const choice = languageChoice();
+  const code = choice === "auto" || !LANGUAGES[choice] ? autoLanguage() : choice;
+  if (!FALLBACK["lang.name"]) FALLBACK = await loadTexts("en").catch(() => ({}));
+  TEXT = code === "en" ? FALLBACK : await loadTexts(code).catch(() => FALLBACK);
+  LANG = TEXT === FALLBACK ? "en" : code;
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-html]").forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); });
+  $("language").innerHTML = [["auto", t("settings.language_auto")], ...Object.entries(LANGUAGES)]
+    .map(([value, name]) => `<option value="${value}" ${value === choice ? "selected" : ""}>${esc(name)}</option>`).join("");
+  setLive(app.live);
+}
+
 // ---------- helpers ----------
 
 const $ = (id) => document.getElementById(id);
@@ -29,8 +76,10 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const toMin = (time) => { const [h, m] = time.split(":").map(Number); return h * 60 + m; };
 const toTime = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-const fmtTemp = (t) => (t == null ? "?" : `${Number(t).toLocaleString("nl-NL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} °C`);
-const fmtMinutes = (m) => (m < 60 ? `${m} min` : `${m / 60} uur`);
+const locale = () => t("locale");
+const fmtNumber = (n, digits) => Number(n).toLocaleString(locale(), digits == null ? {} : { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const fmtTemp = (v) => (v == null ? "?" : `${fmtNumber(v, 1)} °C`);
+const fmtMinutes = (m) => (m < 60 ? t("unit.min", { n: m }) : t("unit.hours", { n: fmtNumber(m / 60) }));
 
 function fmtWhen(iso) {
   if (!iso) return "";
@@ -40,7 +89,7 @@ function fmtWhen(iso) {
 }
 
 async function api(path, options = {}) {
-  const init = { method: options.method || "GET", headers: {} };
+  const init = { method: options.method || "GET", headers: { "X-Planner-Lang": LANG } };
   if (options.body !== undefined) {
     init.headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(options.body);
@@ -48,7 +97,7 @@ async function api(path, options = {}) {
   const response = await fetch(path, init);
   let data = null;
   try { data = await response.json(); } catch { /* not JSON */ }
-  if (!response.ok) throw new Error(data?.error || `Fout ${response.status}`);
+  if (!response.ok) throw new Error(data?.error || t("common.error", { status: response.status }));
   return data;
 }
 
@@ -121,7 +170,7 @@ async function loadBackups() {
 async function loadAll() {
   const results = await Promise.allSettled([loadState(), loadSchedules(), loadBackups()]);
   const failed = results.find((r) => r.status === "rejected");
-  if (failed) toast(`Laden mislukt: ${failed.reason.message}`, true);
+  if (failed) toast(t("common.load_failed", { error: failed.reason.message }), true);
 }
 
 // ---------- push (WebSocket) with fallback ----------
@@ -151,8 +200,8 @@ function setLive(on) {
   app.live = on;
   const el = $("live");
   el.className = `live ${on ? "on" : "off"}`;
-  el.textContent = on ? "● live" : "● offline";
-  el.title = on ? "Wijzigingen verschijnen vanzelf" : "Geen live-verbinding; gebruik Verversen (of wacht: elke minuut)";
+  el.textContent = t(on ? "live.on" : "live.off");
+  el.title = t(on ? "live.on_title" : "live.off_title");
 }
 // Fallback: without a live connection, reload the state every minute.
 setInterval(() => { if (!app.live && !document.hidden) loadState().catch(() => {}); }, 60000);
@@ -176,10 +225,10 @@ function renderBanners() {
   const s = app.state;
   const parts = [];
   if (s.settings.dry_run) {
-    parts.push(`<div class="banner"><b>Proefstand staat aan.</b> De bewaker kijkt mee en meldt wat hij zou doen, maar wijzigt niets.
-      <button class="small" data-action="dry-off">Proefstand uitzetten</button></div>`);
+    parts.push(`<div class="banner">${t("banner.dry_run")}
+      <button class="small" data-action="dry-off">${esc(t("banner.dry_run_off"))}</button></div>`);
   }
-  if (!s.ha.connected) parts.push(`<div class="banner bad">Geen verbinding met Home Assistant: ${esc(s.ha.error || "bezig…")}</div>`);
+  if (!s.ha.connected) parts.push(`<div class="banner bad">${esc(t("banner.no_ha", { error: s.ha.error || t("common.busy") }))}</div>`);
   $("banners").innerHTML = parts.join("");
 }
 
@@ -189,58 +238,57 @@ function renderOverview() {
   const zones = app.state.zones;
   $("zones").innerHTML = zones.length
     ? `<div class="zone-grid">${zones.map((z) => {
-        let mode = MODE_NL[z.mode] || z.mode || "?";
-        if (z.mode && z.mode !== "FollowSchedule") mode += z.until ? ` tot ${fmtWhen(z.until)}` : " (geen eindtijd)";
+        let mode = z.mode ? t(`mode.${z.mode}`) : "?";
+        if (z.mode && z.mode !== "FollowSchedule") mode = z.until ? t("mode.until", { mode, time: fmtWhen(z.until) }) : t("mode.no_end", { mode });
         return `<div class="zone-card">
           <div class="name">${esc(z.name)}</div>
           <div class="temp">${z.current == null ? "–" : fmtTemp(z.current)}</div>
-          <div>doel ${fmtTemp(z.target)}</div>
+          <div>${esc(t("overview.target", { temp: fmtTemp(z.target) }))}</div>
           <div class="small">${esc(mode)}</div>
           ${z.note.text ? `<div class="small ${esc(z.note.kind)}">${esc(z.note.text)}</div>` : ""}
         </div>`;
       }).join("")}</div>`
-    : `<p class="muted">Nog geen evohome-zones ontvangen van Home Assistant.</p>`;
+    : `<p class="muted">${esc(t("overview.no_zones"))}</p>`;
 
   const items = app.state.activity;
   $("activity").innerHTML = items.length
     ? `<table>${items.map((a) => `<tr><td class="muted small">${esc(fmtWhen(a.time))}</td><td>${esc(a.zone)}</td>
         <td class="${a.level === "warning" ? "warn" : ""}">${esc(a.text)}</td></tr>`).join("")}</table>`
-    : `<p class="muted">Nog niets gebeurd sinds de start.</p>`;
+    : `<p class="muted">${esc(t("overview.no_activity"))}</p>`;
 }
 
 // ---------- settings ----------
 
 function choiceLabel(c) {
-  if (c === "default") return `standaard (${fmtMinutes(app.state.settings.default_minutes)})`;
-  if (c === "off") return "uit (niet bewaken)";
+  if (c === "default") return t("settings.choice_default", { duration: fmtMinutes(app.state.settings.default_minutes) });
+  if (c === "off") return t("settings.choice_off");
   return fmtMinutes(c);
 }
 
 function renderSettings() {
   const s = app.state.settings;
   $("dry-run").innerHTML = s.dry_run
-    ? `<p><b>Proefstand: aan.</b> Er wordt niets gewijzigd. <button class="small" data-action="dry-off">Uitzetten</button></p>`
-    : `<p><b>Proefstand: uit.</b> De bewaker zet zelf overrides. <button class="small secondary" data-action="dry-on">Proefstand aanzetten</button></p>`;
+    ? `<p>${t("settings.dry_on")} <button class="small" data-action="dry-off">${esc(t("settings.dry_on_button"))}</button></p>`
+    : `<p>${t("settings.dry_off")} <button class="small secondary" data-action="dry-on">${esc(t("settings.dry_off_button"))}</button></p>`;
   $("default-minutes").innerHTML = s.default_choices
     .map((m) => `<option value="${m}" ${m === s.default_minutes ? "selected" : ""}>${fmtMinutes(m)}</option>`).join("");
-  $("default-source").textContent = s.default_from_option ? "(uit de app-opties)" : "(hier ingesteld)";
+  $("default-source").textContent = t(s.default_from_option ? "settings.default_from_option" : "settings.default_here");
   $("zone-settings").innerHTML = app.state.zones.length
     ? `<table>${app.state.zones.map((z) => `<tr><td>${esc(z.name)}</td><td>
         <select data-zone-choice="${esc(z.zone_id)}">${s.zone_choices.map((c) =>
           `<option value="${c}" ${String(c) === String(z.choice) ? "selected" : ""}>${esc(choiceLabel(c))}</option>`).join("")}
         </select></td></tr>`).join("")}</table>`
-    : `<p class="muted">Nog geen zones.</p>`;
+    : `<p class="muted">${esc(t("settings.no_zones"))}</p>`;
 
   const ha = app.state.ha, evo = app.state.evohome;
   $("connections").innerHTML = `
-    <p>Home Assistant: ${ha.connected ? `<span class="ok">verbonden</span> (versie ${esc(ha.version)})` : `<span class="bad">niet verbonden</span> ${esc(ha.error || "")}`}</p>
-    <p>Honeywell (schema's): ${!evo.configured ? `<span class="warn">geen account</span> – alleen het terugvallen werkt. Voor schema's: vul e-mailadres en wachtwoord in bij <b>Configuration</b> van de app (die velden zijn verborgen: zet eerst
-      <b>Show unused optional configuration options</b> aan), klik Save en herstart de app.`
-      : evo.error ? `<span class="bad">${esc(evo.error)}</span>` : `<span class="ok">in orde</span>`}</p>`;
+    <p>${esc(t("conn.ha"))}: ${ha.connected ? `<span class="ok">${esc(t("conn.connected"))}</span> ${esc(t("conn.version", { version: ha.version }))}` : `<span class="bad">${esc(t("conn.not_connected"))}</span> ${esc(ha.error || "")}`}</p>
+    <p>${esc(t("conn.honeywell"))}: ${!evo.configured ? `<span class="warn">${esc(t("conn.no_account"))}</span> ${t("conn.no_account_text")}`
+      : evo.error ? `<span class="bad">${esc(evo.error)}</span>` : `<span class="ok">${esc(t("conn.ok"))}</span>`}</p>`;
 }
 
 async function saveSetting(body) {
-  try { await api("api/settings", { method: "POST", body }); await loadState(); toast("Opgeslagen"); }
+  try { await api("api/settings", { method: "POST", body }); await loadState(); toast(t("common.saved")); }
   catch (err) { toast(err.message, true); }
 }
 
@@ -279,9 +327,7 @@ function renderEditor() {
   const msg = $("schedule-message");
   if (!data) return;
   if (!data.configured) {
-    msg.innerHTML = `<div class="banner">Om schema's te lezen en te wijzigen heeft de app je Honeywell-account nodig.
-Vul e-mailadres en wachtwoord in bij <b>Configuration</b> van de app (die velden zijn verborgen: zet eerst
-      <b>Show unused optional configuration options</b> aan), klik Save en herstart de app.</div>`;
+    msg.innerHTML = `<div class="banner">${t("schedule.needs_account")}</div>`;
   } else if (data.error) {
     msg.innerHTML = `<div class="banner">${esc(data.error)}</div>`;
   } else msg.innerHTML = "";
@@ -291,9 +337,9 @@ Vul e-mailadres en wachtwoord in bij <b>Configuration</b> van de app (die velden
       ${esc(haName(z.zone_id, z.name))}${isChanged(z.zone_id) ? ' <span class="dot">•</span>' : ""}</button>`).join("");
 
   const zone = zoneData(app.zone);
-  $("fetched").textContent = zone?.fetched_at ? `opgehaald ${fmtWhen(zone.fetched_at)}` : "";
+  $("fetched").textContent = zone?.fetched_at ? t("schedule.fetched", { time: fmtWhen(zone.fetched_at) }) : "";
   if (!zone || !zone.schedule) {
-    $("week").innerHTML = data.configured ? `<p class="muted">Schema's worden opgehaald…</p>` : "";
+    $("week").innerHTML = data.configured ? `<p class="muted">${esc(t("schedule.loading"))}</p>` : "";
     renderChangesBar();
     return;
   }
@@ -306,7 +352,7 @@ Vul e-mailadres en wachtwoord in bij <b>Configuration</b> van de app (die velden
     const changed = !same(schedule[day], zone.schedule[day]);
     html += `<div class="day">
       <div class="day-head">
-        <div class="day-label ${changed ? "changed" : ""}" data-day="${day}" title="${DAY_LONG[day]} – tik om exact te bewerken">${DAY_SHORT[day]}</div>
+        <div class="day-label ${changed ? "changed" : ""}" data-day="${day}" title="${esc(t("schedule.day_title", { day: dayLong(day) }))}">${esc(dayShort(day))}</div>
         <div class="bar" data-bar="${day}">${barHtml(schedule, i, zone.dhw)}</div>
       </div>
       ${app.openDay === day ? dayEditorHtml(day, schedule[day], zone) : ""}
@@ -334,7 +380,7 @@ function barHtml(schedule, index, dhw) {
     const width = ((b - a) / 1440) * 100;
     const color = dhw ? (v === "on" ? "#d9480f" : "#868e96") : tempColor(v);
     const ink = dhw ? "#fff" : tempText(v);
-    const label = width > 7 ? (dhw ? (v === "on" ? "aan" : "uit") : `${Number(v).toLocaleString("nl-NL")}°`) : "";
+    const label = width > 7 ? (dhw ? t(v === "on" ? "schedule.on" : "schedule.off") : `${fmtNumber(v)}°`) : "";
     return `<div class="seg" style="left:${(a / 1440) * 100}%;width:${width}%;background:${color};color:${ink}">${label}</div>`;
   }).join("");
   html += points.map((p, i) =>
@@ -346,23 +392,23 @@ function dayEditorHtml(day, points, zone) {
   const rows = points.map((p, i) => `<div class="point">
       <input type="time" step="600" value="${p.time}" data-edit-time="${i}">
       ${zone.dhw
-        ? `<select data-edit-state="${i}"><option value="on" ${p.state === "on" ? "selected" : ""}>aan</option><option value="off" ${p.state === "off" ? "selected" : ""}>uit</option></select>`
+        ? `<select data-edit-state="${i}"><option value="on" ${p.state === "on" ? "selected" : ""}>${esc(t("schedule.on"))}</option><option value="off" ${p.state === "off" ? "selected" : ""}>${esc(t("schedule.off"))}</option></select>`
         : `<input type="number" step="0.5" min="${zone.min}" max="${zone.max}" value="${p.temperature}" data-edit-temp="${i}"> °C`}
-      <button class="small secondary" data-remove="${i}" ${points.length <= 1 ? "disabled" : ""} title="Verwijderen">✕</button>
+      <button class="small secondary" data-remove="${i}" ${points.length <= 1 ? "disabled" : ""} title="${esc(t("editor.remove"))}">✕</button>
     </div>`).join("");
   const others = DAYS.filter((d) => d !== day)
-    .map((d) => `<label><input type="checkbox" value="${d}" data-copy-day> ${DAY_SHORT[d]}</label>`).join("");
+    .map((d) => `<label><input type="checkbox" value="${d}" data-copy-day> ${esc(dayShort(d))}</label>`).join("");
   return `<div class="day-editor" data-editor="${day}">
-    <b>${DAY_LONG[day]}</b>
+    <b>${esc(dayLong(day))}</b>
     ${rows}
     <div class="row wrap">
-      <button class="small secondary" data-add ${points.length >= MAX_POINTS ? "disabled" : ""}>+ schakelmoment</button>
-      <button class="small secondary" data-close>Sluiten</button>
+      <button class="small secondary" data-add ${points.length >= MAX_POINTS ? "disabled" : ""}>${esc(t("editor.add"))}</button>
+      <button class="small secondary" data-close>${esc(t("common.close"))}</button>
     </div>
-    <div class="checks"><span class="muted small">Kopiëren naar:</span>${others}
-      <button class="small secondary" data-copy-week="werk">ma–vr</button>
-      <button class="small secondary" data-copy-week="all">alle</button>
-      <button class="small" data-copy-go>Kopieer</button></div>
+    <div class="checks"><span class="muted small">${esc(t("editor.copy_to"))}</span>${others}
+      <button class="small secondary" data-copy-week="werk">${esc(t("editor.weekdays"))}</button>
+      <button class="small secondary" data-copy-week="all">${esc(t("editor.all"))}</button>
+      <button class="small" data-copy-go>${esc(t("editor.copy"))}</button></div>
   </div>`;
 }
 
@@ -402,9 +448,9 @@ $("week").addEventListener("click", (e) => {
     });
   } else if (e.target.closest("[data-copy-go]")) {
     const targets = [...editor.querySelectorAll("[data-copy-day]:checked")].map((b) => b.value);
-    if (!targets.length) return toast("Kies eerst een of meer dagen.");
+    if (!targets.length) return toast(t("editor.pick_days"));
     editDraft(app.zone, (d) => { for (const t of targets) d[t] = clone(d[day]); });
-    toast(`${DAY_LONG[day]} gekopieerd naar ${targets.map((t) => DAY_SHORT[t]).join(", ")}`);
+    toast(t("editor.copied", { day: dayLong(day), days: targets.map(dayShort).join(", ") }));
   }
 });
 
@@ -419,13 +465,13 @@ $("week").addEventListener("change", (e) => {
     min = Math.round(min / STEP) * STEP;
     if (min >= 1440) min = 1430;
     const taken = current(app.zone)[day].some((p, j) => j !== i && toMin(p.time) === min);
-    if (taken) { toast("Op die tijd staat al een schakelmoment.", true); return renderEditor(); }
+    if (taken) { toast(t("editor.time_taken"), true); return renderEditor(); }
     editDraft(app.zone, (d) => { d[day][i].time = toTime(min); });
   } else if (e.target.dataset.editTemp !== undefined) {
     const i = Number(e.target.dataset.editTemp);
-    let t = Math.round(Number(e.target.value) * 2) / 2;
-    t = Math.max(zone.min, Math.min(zone.max, t));
-    editDraft(app.zone, (d) => { d[day][i].temperature = t; });
+    let temp = Math.round(Number(e.target.value) * 2) / 2;
+    temp = Math.max(zone.min, Math.min(zone.max, temp));
+    editDraft(app.zone, (d) => { d[day][i].temperature = temp; });
   } else if (e.target.dataset.editState !== undefined) {
     const i = Number(e.target.dataset.editState);
     editDraft(app.zone, (d) => { d[day][i].state = e.target.value; });
@@ -479,7 +525,7 @@ $("week").addEventListener("pointerup", endDrag);
 $("week").addEventListener("pointercancel", endDrag);
 
 $("reset-zone").addEventListener("click", () => {
-  if (!app.drafts[app.zone]) return toast("Deze zone heeft geen wijzigingen.");
+  if (!app.drafts[app.zone]) return toast(t("schedule.no_zone_changes"));
   delete app.drafts[app.zone];
   renderEditor();
 });
@@ -488,11 +534,11 @@ $("copy-zone").addEventListener("click", () => {
   const zone = zoneData(app.zone);
   if (!zone?.schedule) return;
   const others = app.schedules.zones.filter((z) => z.zone_id !== app.zone && z.dhw === zone.dhw && z.schedule);
-  openDialog(`${haName(zone.zone_id, zone.name)} kopiëren naar…`,
-    `<p>Het hele weekschema (met je wijzigingen) wordt overgenomen. Er wordt nog niets geschreven.</p>
+  openDialog(t("copy.title", { zone: haName(zone.zone_id, zone.name) }),
+    `<p>${esc(t("copy.intro"))}</p>
      <div class="checks">${others.map((z) => `<label><input type="checkbox" value="${esc(z.zone_id)}" data-copy-zone> ${esc(haName(z.zone_id, z.name))}</label>`).join("")}</div>`,
-    [{ text: "Annuleren", secondary: true }, {
-      text: "Kopiëren", action: () => {
+    [{ text: t("common.cancel"), secondary: true }, {
+      text: t("copy.go"), action: () => {
         const targets = [...document.querySelectorAll("[data-copy-zone]:checked")].map((b) => b.value);
         const source = clone(current(app.zone));
         for (const t of targets) {
@@ -500,14 +546,14 @@ $("copy-zone").addEventListener("click", () => {
           else app.drafts[t] = clone(source);
         }
         renderEditor();
-        if (targets.length) toast(`Gekopieerd naar ${targets.length} zone(s). Controleer met Voorvertoning.`);
+        if (targets.length) toast(t("copy.done", { n: targets.length }));
       },
     }]);
 });
 
 $("reload-schedules").addEventListener("click", async () => {
-  if (Object.keys(app.drafts).length && !confirm("Opnieuw ophalen? Je niet-toegepaste wijzigingen blijven staan, maar worden vergeleken met het nieuwe schema.")) return;
-  try { await api("api/schedules/refresh", { method: "POST" }); await loadSchedules(); toast("Schema's opgehaald"); }
+  if (Object.keys(app.drafts).length && !confirm(t("schedule.reload_confirm"))) return;
+  try { await api("api/schedules/refresh", { method: "POST" }); await loadSchedules(); toast(t("schedule.reloaded")); }
   catch (err) { toast(err.message, true); }
 });
 
@@ -519,11 +565,11 @@ function renderChangesBar() {
   const zones = changedZones();
   $("changes-bar").hidden = zones.length === 0;
   $("changes-text").textContent = zones.length
-    ? `Niet toegepast: ${zones.map((id) => haName(id, zoneData(id)?.name)).join(", ")}` : "";
+    ? t("changes.pending", { zones: zones.map((id) => haName(id, zoneData(id)?.name)).join(", ") }) : "";
 }
 
 $("discard-all").addEventListener("click", () => {
-  if (!confirm("Alle niet-toegepaste wijzigingen weggooien?")) return;
+  if (!confirm(t("changes.discard_confirm"))) return;
   app.drafts = {}; renderEditor();
 });
 
@@ -532,42 +578,42 @@ $("preview").addEventListener("click", async () => {
   if (!changes.length) return;
   try {
     const proposal = await api("api/proposals", { method: "POST", body: { changes } });
-    showProposal(proposal, "Voorvertoning", () => { app.drafts = {}; });
+    showProposal(proposal, t("changes.preview"), () => { app.drafts = {}; });
   } catch (err) { toast(err.message, true); }
 });
 
 function describe(points) {
-  if (!points.length) return "(geen)";
-  return points.map((p) => `${p.time} ${p.temperature != null ? Number(p.temperature).toLocaleString("nl-NL", { minimumFractionDigits: 1 }) + "°" : p.state}`).join(" · ");
+  if (!points.length) return t("common.none");
+  return points.map((p) => `${p.time} ${p.temperature != null ? fmtNumber(p.temperature, 1) + "°" : t(p.state === "on" ? "schedule.on" : "schedule.off")}`).join(" · ");
 }
 
 function showProposal(proposal, title, onApplied) {
   if (!proposal.changes.length) {
-    toast("Geen verschillen met het huidige schema; er is niets te doen.");
+    toast(t("proposal.nothing"));
     onApplied?.(); renderEditor();
     return;
   }
   const body = proposal.changes.map((c) => `<div class="diff-zone"><h3>${esc(c.name)}</h3>${
-    Object.entries(c.days).map(([day, d]) => `<div class="diff-day"><div>${DAY_LONG[day]}</div>
+    Object.entries(c.days).map(([day, d]) => `<div class="diff-day"><div>${esc(dayLong(day))}</div>
       <div><div class="before">${esc(describe(d.before))}</div><div>${esc(describe(d.after))}</div></div></div>`).join("")
   }</div>`).join("");
   openDialog(title,
-    `${body}<p class="muted small">Bij Toepassen maakt de app eerst een back-up van alle zones. Schrijven duurt per zone enkele seconden.</p>`,
-    [{ text: "Annuleren", secondary: true, action: () => api(`api/proposals/${proposal.id}`, { method: "DELETE" }).catch(() => {}) },
-     { text: "Toepassen", keepOpen: true, action: (buttons) => applyProposal(proposal, buttons, onApplied) }]);
+    `${body}<p class="muted small">${esc(t("proposal.note"))}</p>`,
+    [{ text: t("common.cancel"), secondary: true, action: () => api(`api/proposals/${proposal.id}`, { method: "DELETE" }).catch(() => {}) },
+     { text: t("proposal.apply"), keepOpen: true, action: (buttons) => applyProposal(proposal, buttons, onApplied) }]);
 }
 
 async function applyProposal(proposal, buttons, onApplied) {
   buttons.forEach((b) => { b.disabled = true; });
-  buttons[buttons.length - 1].innerHTML = `<span class="spinner"></span>Bezig met schrijven…`;
+  buttons[buttons.length - 1].innerHTML = `<span class="spinner"></span>${esc(t("proposal.writing"))}`;
   try {
     const result = await api(`api/proposals/${proposal.id}/apply`, { method: "POST" });
     $("dialog").close();
     onApplied?.();
     if (result.problems.length) {
-      openDialog("Niet alles is gelukt", `<ul>${result.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
-        <p class="muted small">Back-up van vóór de wijziging: ${esc(result.backup)}</p>`, [{ text: "Sluiten" }]);
-    } else toast(`Toegepast en gecontroleerd. Back-up: ${result.backup || "-"}`);
+      openDialog(t("proposal.partial"), `<ul>${result.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>
+        <p class="muted small">${esc(t("proposal.backup_before", { name: result.backup }))}</p>`, [{ text: t("common.close") }]);
+    } else toast(t("proposal.done", { name: result.backup || "-" }));
     await Promise.allSettled([loadSchedules(), loadBackups()]);
   } catch (err) {
     $("dialog").close();
@@ -582,9 +628,9 @@ function renderBackups() {
   $("backup-list").innerHTML = items.length
     ? `<table>${items.map((b) => `<tr><td>${esc(b.created.slice(8, 10))}-${esc(b.created.slice(5, 7))}-${esc(b.created.slice(0, 4))}
         ${esc(b.created.slice(11, 16))}<br><span class="muted small">${esc(b.zones.join(", "))}</span></td>
-        <td class="row end"><button class="small secondary" data-view="${esc(b.name)}">Bekijken</button>
-        <button class="small" data-restore="${esc(b.name)}">Terugzetten…</button></td></tr>`).join("")}</table>`
-    : `<p class="muted">Nog geen back-ups. De eerste wordt gemaakt bij de eerste wijziging.</p>`;
+        <td class="row end"><button class="small secondary" data-view="${esc(b.name)}">${esc(t("backups.view"))}</button>
+        <button class="small" data-restore="${esc(b.name)}">${esc(t("backups.restore"))}</button></td></tr>`).join("")}</table>`
+    : `<p class="muted">${esc(t("backups.none"))}</p>`;
 }
 
 $("backup-list").addEventListener("click", async (e) => {
@@ -593,12 +639,12 @@ $("backup-list").addEventListener("click", async (e) => {
   try {
     if (view) {
       const data = await api(`api/backups/${encodeURIComponent(view)}`);
-      openDialog(`Back-up ${data.created.slice(0, 16).replace("T", " ")}`, data.zones.map((z) => `<div class="diff-zone"><h3>${esc(z.name)}</h3>${
-        DAYS.map((d) => `<div class="diff-day"><div>${DAY_LONG[d]}</div><div>${esc(describe(z.schedule[d]))}</div></div>`).join("")}</div>`).join(""),
-        [{ text: "Sluiten" }]);
+      openDialog(t("backups.backup_title", { time: data.created.slice(0, 16).replace("T", " ") }), data.zones.map((z) => `<div class="diff-zone"><h3>${esc(z.name)}</h3>${
+        DAYS.map((d) => `<div class="diff-day"><div>${esc(dayLong(d))}</div><div>${esc(describe(z.schedule[d]))}</div></div>`).join("")}</div>`).join(""),
+        [{ text: t("common.close") }]);
     } else if (restore) {
       const proposal = await api(`api/backups/${encodeURIComponent(restore)}/restore`, { method: "POST" });
-      showProposal(proposal, "Back-up terugzetten");
+      showProposal(proposal, t("backups.restore_title"));
     }
   } catch (err) { toast(err.message, true); }
 });
@@ -706,8 +752,14 @@ setInterval(syncTheme, 2000); // follow a change of theme in Home Assistant
 
 // ---------- start ----------
 
-$("refresh").addEventListener("click", () => loadAll().then(() => toast("Bijgewerkt")));
+$("language").addEventListener("change", async (e) => {
+  try { localStorage.setItem(LANG_KEY, e.target.value); } catch { /* private mode */ }
+  await setLanguage();
+  await loadAll(); // texts from the server come in the new language
+});
+// "Automatic" follows a change of language in Home Assistant.
+setInterval(() => { if (languageChoice() === "auto" && autoLanguage() !== LANG && LANGUAGES[autoLanguage()]) setLanguage().then(loadAll); }, 5000);
+$("refresh").addEventListener("click", () => loadAll().then(() => toast(t("header.refresh_done"))));
 window.addEventListener("beforeunload", (e) => { if (changedZones().length) { e.preventDefault(); e.returnValue = ""; } });
 showTab();
-loadAll();
-connectPush();
+setLanguage().catch(() => {}).finally(() => { loadAll(); connectPush(); });

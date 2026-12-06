@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- The page is available in Dutch and English. Settings → Language: automatic
+  (the language of Home Assistant, else of the browser) or a fixed language,
+  kept per browser. Messages from the app itself (activity, notes, errors,
+  summaries) follow the same choice.
+- After an update the browser loads the new page files at once (version in the
+  file names), so Ctrl+F5 is no longer needed.
+
 ## 0.3.3
 
 - Schedule colours: a smooth scale from blue (cold) via yellow (18 °C) and

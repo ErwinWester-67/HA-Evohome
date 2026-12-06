@@ -27,6 +27,7 @@ import evohomeasync2 as evo
 from evohomeasync2.auth import AbstractTokenManager
 
 from . import backups
+from .messages import Msg, msg
 from .schedule import DEFAULT_MAX_TEMP, DEFAULT_MIN_TEMP, Schedule, from_api, to_api
 
 _LOGGER = logging.getLogger(__name__)
@@ -39,6 +40,10 @@ BACKOFF_MAX = 30 * 60
 
 class EvohomeUnavailable(Exception):
     """No account, wrong password, or waiting after a rate limit."""
+
+    def __init__(self, message: Msg) -> None:
+        super().__init__(str(message))
+        self.msg = message
 
 
 class WriteError(Exception):
@@ -108,9 +113,7 @@ class Evohome:
         self.backup_dir = data_dir / "backups"
         self.children: dict[str, Child] = {}
         self.location: dict[str, str] = {}
-        self.error: str | None = None if self.configured else (
-            "Geen e-mailadres en wachtwoord in de app-opties (Configuration; eerst \"Show unused optional configuration options\" aanzetten)."
-        )
+        self.error: Msg | None = None if self.configured else msg("no_account")
         self.blocked_until: datetime | None = None
         self._backoff = BACKOFF_START
         self._lock = asyncio.Lock()  # one request sequence at a time
@@ -130,27 +133,24 @@ class Evohome:
     async def _call(self, request: Awaitable[Any]) -> Any:
         """Run one request; map errors and handle the rate limit."""
         if self.blocked_until and self.now() < self.blocked_until:
-            raise EvohomeUnavailable(self.error or "even wachten")
+            raise EvohomeUnavailable(self.error or msg("please_wait"))
         try:
             result = await request
         except evo.ApiRateLimitExceededError as err:
             self.blocked_until = self.now() + timedelta(seconds=self._backoff)
-            self.error = (
-                f"Te veel verzoeken bij Honeywell; nieuwe poging na "
-                f"{self.blocked_until.astimezone():%H:%M}."
-            )
+            self.error = msg("rate_limited", time=f"{self.blocked_until.astimezone():%H:%M}")
             _LOGGER.warning("Rate limit (%s); wacht %s s", type(err).__name__, self._backoff)
             self._backoff = min(self._backoff * 2, BACKOFF_MAX)
             raise EvohomeUnavailable(self.error) from err
         except evo.BadUserCredentialsError as err:
-            self.error = "E-mailadres of wachtwoord klopt niet (app-opties)."
+            self.error = msg("bad_credentials")
             # Do not try again soon: Honeywell may lock the account.
             self.blocked_until = self.now() + timedelta(seconds=BACKOFF_MAX)
-            _LOGGER.error(self.error)
+            _LOGGER.error("%s", self.error)
             raise EvohomeUnavailable(self.error) from err
         except (evo.EvohomeError, aiohttp.ClientError, TimeoutError) as err:
-            self.error = f"Honeywell niet bereikbaar ({type(err).__name__})."
-            _LOGGER.warning(self.error)
+            self.error = msg("unreachable", error=type(err).__name__)
+            _LOGGER.warning("%s", self.error)
             raise EvohomeUnavailable(self.error) from err
         self._backoff = BACKOFF_START
         self.blocked_until = None
@@ -159,7 +159,7 @@ class Evohome:
 
     async def _setup(self) -> None:
         if self._client is None:
-            raise EvohomeUnavailable(self.error)
+            raise EvohomeUnavailable(self.error or msg("no_account"))
         if self._set_up:
             return
         await self._call(self._client.setup())
@@ -231,19 +231,19 @@ class Evohome:
 
     async def write(
         self, changes: list[tuple[str, Schedule, Schedule]]
-    ) -> tuple[Path, list[str]]:
+    ) -> tuple[Path, list[Msg]]:
         """Write schedules: (zone id, expected current, new).
 
         First a fresh backup of all zones; a zone whose schedule changed in the
         meantime is not written. Returns the backup and a list of problems.
         """
-        problems: list[str] = []
+        problems: list[Msg] = []
         async with self._lock:
             path = await self.backup_all()  # also refreshes the cache
             for zone_id, before, after in changes:
                 child = self.child(zone_id)
                 if child.schedule != before:
-                    problems.append(f"{child.name}: intussen gewijzigd, niet geschreven")
+                    problems.append(msg("changed_meanwhile", zone=child.name))
                     continue
                 try:
                     task = await self._call(child.device.set_schedule(to_api(after, dhw=child.dhw)))
@@ -251,11 +251,14 @@ class Evohome:
                         async with asyncio.timeout(WRITE_TIMEOUT):
                             await self._call(task.wait())
                     stored = await self._read(child)
-                except (EvohomeUnavailable, TimeoutError) as err:
-                    problems.append(f"{child.name}: schrijven mislukt ({err or 'time-out'})")
+                except EvohomeUnavailable as err:
+                    problems.append(msg("write_failed", zone=child.name, error=err.msg))
+                    continue
+                except TimeoutError:
+                    problems.append(msg("write_failed", zone=child.name, error=msg("timeout")))
                     continue
                 if stored != after:
-                    problems.append(f"{child.name}: geschreven, maar teruglezen geeft iets anders")
+                    problems.append(msg("readback_differs", zone=child.name))
                 else:
                     _LOGGER.info("Schema van %s geschreven", child.name)
         await self._changed()

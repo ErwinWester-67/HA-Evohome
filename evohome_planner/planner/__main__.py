@@ -17,7 +17,7 @@ from .push import Push
 from .store import Store
 from .web import PORT, create_app
 
-VERSION = "0.3.3"
+VERSION = "0.4.0"
 
 
 async def main() -> None:

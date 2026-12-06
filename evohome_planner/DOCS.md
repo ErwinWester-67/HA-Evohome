@@ -16,6 +16,17 @@ To read and change schedules, the app needs your Total Connect Comfort account
   app then waits 30 minutes before trying again, so Honeywell does not lock
   the account.
 
+## Language
+
+The page is in Dutch or English. Under **Settings → Language** you choose
+*Automatic* (the language of your Home Assistant profile; English if that
+language is not available) or a fixed language. The choice is kept in the
+browser, so everyone in the house can pick their own.
+
+Adding a language: a file `planner/static/i18n/<code>.json` (copy `en.json`),
+one line in `LANGUAGES` at the top of `planner/static/app.js`, and a block in
+`planner/messages.py` for the texts the app makes itself.
+
 ## Look
 
 The page follows the light or dark mode and the colours of your Home Assistant

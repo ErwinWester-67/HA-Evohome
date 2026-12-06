@@ -10,7 +10,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import secrets
 
-from .schedule import DAY_NAMES_NL, Schedule, describe_points, diff
+from .messages import DEFAULT, day_name, describe_points, template
+from .schedule import Schedule, diff
 
 LIFETIME = timedelta(minutes=30)
 
@@ -34,24 +35,25 @@ class Proposal:
     created: datetime
     source: str = ""
 
-    def summary(self) -> str:
-        """Dutch summary, e.g. for Assist or the log."""
+    def summary(self, lang: str = DEFAULT) -> str:
+        """Summary in a language, e.g. for Assist or the log."""
         if not self.changes:
-            return "Geen wijzigingen."
+            return template(lang, "no_changes")
         lines = []
         for change in self.changes:
             lines.append(f"{change.name}:")
             for day, (before, after) in change.days.items():
                 lines.append(
-                    f"  {DAY_NAMES_NL[day]}: {describe_points(before)} → {describe_points(after)}"
+                    f"  {day_name(lang, day)}: {describe_points(lang, before)}"
+                    f" → {describe_points(lang, after)}"
                 )
         return "\n".join(lines)
 
-    def as_dict(self) -> dict:
+    def as_dict(self, lang: str = DEFAULT) -> dict:
         return {
             "id": self.id,
             "source": self.source,
-            "summary": self.summary(),
+            "summary": self.summary(lang),
             "changes": [
                 {
                     "zone_id": c.zone_id,

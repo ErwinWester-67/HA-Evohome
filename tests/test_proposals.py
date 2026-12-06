@@ -29,13 +29,15 @@ class ProposalsTest(unittest.TestCase):
 
     def test_summary_and_dict(self):
         p = proposals.Proposals().add([proposals.Change("1", "Keuken", WEEK, WARM)])
-        self.assertEqual(p.summary(), "Keuken:\n  maandag: 01:00 15,0° → 06:00 20,0°")
+        self.assertEqual(p.summary("nl"), "Keuken:\n  maandag: 01:00 15,0° → 06:00 20,0°")
+        self.assertEqual(p.summary("en"), "Keuken:\n  Monday: 01:00 15.0° → 06:00 20.0°")
         d = p.as_dict()
         self.assertEqual(d["changes"][0]["days"]["monday"]["after"], WARM["monday"])
 
     def test_no_changes(self):
         p = proposals.Proposals().add([proposals.Change("1", "Keuken", WEEK, WEEK)])
-        self.assertEqual(p.summary(), "Geen wijzigingen.")
+        self.assertEqual(p.summary("nl"), "Geen wijzigingen.")
+        self.assertEqual(p.summary("en"), "No changes.")
 
     def test_expire_and_remove(self):
         store = proposals.Proposals()

@@ -18,11 +18,12 @@ from aiohttp import web
 
 from . import backups
 from .evohome import Evohome, EvohomeUnavailable
-from .guard import Action, Guard, format_minutes
+from .guard import Action, Guard
 from .ha import HomeAssistant
+from .messages import Msg, msg, pick
 from .proposals import Change, Proposals
 from .push import Push
-from .schedule import DAY_NAMES_NL, ScheduleError, validate
+from .schedule import ScheduleError, validate
 from .store import DEFAULT_CHOICES, ZONE_CHOICES, Store
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,29 +42,14 @@ PROPOSALS_KEY = web.AppKey("proposals", Proposals)
 PUSH_KEY = web.AppKey("push", Push)
 LAST_REFRESH_KEY = web.AppKey("last_refresh", dict)
 
-ERRORS_NL = {
-    "not_a_schedule": "Geen geldig schema.",
-    "unknown_day": "Onbekende dag: {day}.",
-    "missing_day": "Dag ontbreekt: {day}.",
-    "no_switchpoints": "{day}: minstens één schakelmoment nodig.",
-    "too_many_switchpoints": "{day}: hoogstens {max} schakelmomenten.",
-    "invalid_switchpoint": "{day}: onvolledig schakelmoment.",
-    "invalid_time": "{day}: ongeldige tijd {time} (stappen van 10 minuten).",
-    "invalid_temperature": "{day} {time}: temperatuur moet tussen {min} en {max} °C liggen, in stappen van 0,5.",
-    "invalid_state": "{day} {time}: warm water moet aan of uit zijn.",
-    "times_not_ascending": "{day}: tijden moeten oplopen en mogen niet dubbel voorkomen.",
-}
+def schedule_msg(err: ScheduleError) -> Msg:
+    return Msg(err.key, dict(err.placeholders))
 
 
-def error_nl(err: ScheduleError) -> str:
-    template = ERRORS_NL.get(err.key, err.key)
-    values = dict(err.placeholders)
-    if "day" in values:
-        values["day"] = DAY_NAMES_NL.get(values["day"].lower(), values["day"])
-    try:
-        return template.format(**values)
-    except KeyError:
-        return template
+def lang(request: web.Request) -> str:
+    """Language of a request: ?lang=, the page's header, else Home Assistant's."""
+    wanted = request.query.get("lang") or request.headers.get("X-Planner-Lang")
+    return pick(wanted, pick(request.app[HA_KEY].language))
 
 
 def allowed_ips() -> set[str]:
@@ -77,38 +63,48 @@ def allowed_ips() -> set[str]:
 async def only_ingress(request: web.Request, handler):
     if request.remote not in allowed_ips():
         _LOGGER.warning("Verzoek van %s geweigerd", request.remote)
-        raise web.HTTPForbidden(text="Alleen via Home Assistant.")
-    return await handler(request)
+        raise web.HTTPForbidden(text="Only through Home Assistant.")
+    response = await handler(request)
+    if request.path.startswith("/static/"):
+        # Always ask whether a file changed, so an update shows at once.
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
-def bad(message: str, status: int = 400) -> web.Response:
-    return web.json_response({"error": message}, status=status)
+def bad(request: web.Request, message: Msg, status: int = 400) -> web.Response:
+    return web.json_response({"error": message.text(lang(request)), "code": message.key}, status=status)
 
 
 # --- page ---------------------------------------------------------------
 
 
-async def index(request: web.Request) -> web.FileResponse:
-    return web.FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+async def index(request: web.Request) -> web.Response:
+    """The page, with the version in the file names, so a browser loads new files after an update."""
+    version = request.app[VERSION_KEY]
+    html = (STATIC / "index.html").read_text(encoding="utf-8").replace("{{version}}", version)
+    return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
 # --- state and settings -------------------------------------------------
 
 
-def _zone_note(store: Store, guard: Guard, zone_id: str) -> dict:
+def _zone_note(store: Store, guard: Guard, zone_id: str, language: str) -> dict:
     decision = guard.decisions.get(zone_id)
     action = decision.action if decision else None
+    note: tuple[str, Msg] | None = None
     if action is Action.OWN and store.own_override(zone_id):
-        return {"kind": "ok", "text": "door de bewaker gezet"}
-    if action is Action.SET and store.dry_run:
-        return {"kind": "warn", "text": f"zou {format_minutes(decision.minutes)} zetten"}
-    if action is Action.OFF:
-        return {"kind": "muted", "text": "niet bewaakt"}
-    if action is Action.LIMIT:
-        return {"kind": "bad", "text": "te vaak gecorrigeerd, wacht"}
-    if action is Action.WAIT:
-        return {"kind": "muted", "text": "wacht op bevestiging"}
-    return {"kind": "", "text": ""}
+        note = ("ok", msg("note_own"))
+    elif action is Action.SET and store.dry_run:
+        note = ("warn", msg("note_would_set", minutes=decision.minutes))
+    elif action is Action.OFF:
+        note = ("muted", msg("note_off"))
+    elif action is Action.LIMIT:
+        note = ("bad", msg("note_limit"))
+    elif action is Action.WAIT:
+        note = ("muted", msg("note_wait"))
+    if note is None:
+        return {"kind": "", "text": ""}
+    return {"kind": note[0], "text": note[1].text(language)}
 
 
 async def api_state(request: web.Request) -> web.Response:
@@ -116,6 +112,7 @@ async def api_state(request: web.Request) -> web.Response:
     store = request.app[STORE_KEY]
     guard = request.app[GUARD_KEY]
     evohome = request.app[EVOHOME_KEY]
+    language = lang(request)
 
     def iso(moment: datetime | None) -> str | None:
         return ha.local(moment).isoformat(timespec="seconds") if moment else None
@@ -130,18 +127,19 @@ async def api_state(request: web.Request) -> web.Response:
             "target": z.target,
             "current": z.current,
             "choice": store.zone_choice(z.zone_id),
-            "note": _zone_note(store, guard, z.zone_id),
+            "note": _zone_note(store, guard, z.zone_id, language),
         }
         for z in sorted(guard.zones.values(), key=lambda z: z.name.lower())
     ]
     return web.json_response(
         {
             "version": request.app[VERSION_KEY],
+            "language": language,
             "now": iso(guard.now()),
             "ha": {"connected": ha.connected.is_set(), "version": ha.version, "error": ha.last_error},
             "evohome": {
                 "configured": evohome.configured,
-                "error": evohome.error,
+                "error": evohome.error.text(language) if evohome.error else None,
                 "blocked_until": iso(evohome.blocked_until),
             },
             "settings": {
@@ -153,7 +151,7 @@ async def api_state(request: web.Request) -> web.Response:
             },
             "zones": zones,
             "activity": [
-                {"time": iso(a.time), "zone": a.zone, "text": a.text, "level": a.level}
+                {"time": iso(a.time), "zone": a.zone, "text": a.text.text(language), "level": a.level}
                 for a in list(guard.activity)[:50]
             ],
         }
@@ -166,7 +164,7 @@ async def api_settings(request: web.Request) -> web.Response:
     try:
         body = await request.json()
     except ValueError:
-        return bad("Ongeldige invoer.")
+        return bad(request, msg("invalid_input"))
     try:
         if "dry_run" in body:
             store.set_dry_run(bool(body["dry_run"]))
@@ -177,12 +175,12 @@ async def api_settings(request: web.Request) -> web.Response:
         if "zone_id" in body:
             zone_id = str(body["zone_id"])
             if zone_id not in guard.zones:
-                return bad("Onbekende zone.")
+                return bad(request, msg("unknown_zone"))
             choice = body.get("choice")
             store.set_zone_choice(zone_id, choice if choice in ("default", "off") else int(choice))
             _LOGGER.info("Zone %s: %s", guard.zones[zone_id].name, store.zone_choice(zone_id))
     except (TypeError, ValueError) as err:
-        return bad(f"Ongeldige invoer: {err}")
+        return bad(request, msg("invalid_input_detail", detail=str(err)))
     if request.app[HA_KEY].connected.is_set():
         try:
             await guard.check_all()  # apply the new settings to the current states
@@ -217,7 +215,8 @@ async def api_schedules(request: web.Request) -> web.Response:
         for c in evohome.children.values()
     ]
     zones.sort(key=lambda z: (z["dhw"], z["name"].lower()))
-    return web.json_response({"zones": zones, "error": evohome.error, "configured": evohome.configured})
+    error = evohome.error.text(lang(request)) if evohome.error else None
+    return web.json_response({"zones": zones, "error": error, "configured": evohome.configured})
 
 
 async def api_refresh(request: web.Request) -> web.Response:
@@ -225,12 +224,12 @@ async def api_refresh(request: web.Request) -> web.Response:
     last = request.app[LAST_REFRESH_KEY]
     now = datetime.now().astimezone()
     if last.get("at") and now - last["at"] < MANUAL_REFRESH_GAP:
-        return bad("Net al opgehaald; probeer het over twee minuten opnieuw.", 429)
+        return bad(request, msg("refresh_too_soon"), 429)
     last["at"] = now
     try:
         await request.app[EVOHOME_KEY].refresh(force=True)
     except EvohomeUnavailable as err:
-        return bad(str(err), 503)
+        return bad(request, err.msg, 503)
     return web.json_response({"ok": True})
 
 
@@ -238,7 +237,7 @@ def _make_change(request: web.Request, zone_id: str, schedule) -> Change:
     evohome = request.app[EVOHOME_KEY]
     child = evohome.child(zone_id)
     if child.schedule is None:
-        raise EvohomeUnavailable("Schema van deze zone is nog niet opgehaald.")
+        raise EvohomeUnavailable(msg("not_fetched"))
     checked = validate(schedule, dhw=child.dhw, min_temp=child.min_temp, max_temp=child.max_temp)
     return Change(zone_id, _zone_name(request, zone_id, child.name), child.schedule, checked)
 
@@ -250,26 +249,26 @@ async def api_propose(request: web.Request) -> web.Response:
         items = body["changes"]
         assert isinstance(items, list) and items
     except (ValueError, KeyError, TypeError, AssertionError):
-        return bad("Ongeldige invoer.")
+        return bad(request, msg("invalid_input"))
     changes = []
     for item in items:
         try:
             changes.append(_make_change(request, str(item.get("zone_id")), item.get("schedule")))
         except KeyError:
-            return bad("Onbekende zone.")
+            return bad(request, msg("unknown_zone"))
         except ScheduleError as err:
-            return bad(error_nl(err))
+            return bad(request, schedule_msg(err))
         except EvohomeUnavailable as err:
-            return bad(str(err), 503)
+            return bad(request, err.msg, 503)
     proposal = request.app[PROPOSALS_KEY].add(changes, source="editor")
-    return web.json_response(proposal.as_dict())
+    return web.json_response(proposal.as_dict(lang(request)))
 
 
 async def api_apply(request: web.Request) -> web.Response:
     proposals = request.app[PROPOSALS_KEY]
     proposal = proposals.get(request.match_info["proposal_id"])
     if proposal is None:
-        return bad("Voorstel bestaat niet (meer); maak het opnieuw.", 404)
+        return bad(request, msg("proposal_gone"), 404)
     proposals.remove(proposal.id)
     if not proposal.changes:
         return web.json_response({"ok": True, "backup": None, "problems": []})
@@ -278,10 +277,13 @@ async def api_apply(request: web.Request) -> web.Response:
             [(c.zone_id, c.before, c.after) for c in proposal.changes]
         )
     except EvohomeUnavailable as err:
-        return bad(f"Niets geschreven: {err}", 503)
+        return bad(request, msg("nothing_written", error=err.msg), 503)
     _LOGGER.info("Voorstel %s toegepast (%s zones)", proposal.id, len(proposal.changes))
     request.app[PUSH_KEY].notify("schedules", "backups")
-    return web.json_response({"ok": not problems, "backup": path.name, "problems": problems})
+    language = lang(request)
+    return web.json_response(
+        {"ok": not problems, "backup": path.name, "problems": [p.text(language) for p in problems]}
+    )
 
 
 async def api_discard(request: web.Request) -> web.Response:
@@ -325,7 +327,7 @@ async def api_backup(request: web.Request) -> web.Response:
     try:
         data = backups.load(_backup_path(request))
     except backups.BackupError as err:
-        return bad(str(err))
+        return bad(request, msg("backup_invalid", detail=str(err)))
     for zone in data["zones"]:
         zone["name"] = _zone_name(request, zone["id"], zone["name"])
     return web.json_response(data)
@@ -336,7 +338,7 @@ async def api_restore(request: web.Request) -> web.Response:
     try:
         data = backups.load(_backup_path(request))
     except backups.BackupError as err:
-        return bad(str(err))
+        return bad(request, msg("backup_invalid", detail=str(err)))
     changes = []
     for zone in data["zones"]:
         if zone["id"] not in request.app[EVOHOME_KEY].children:
@@ -344,11 +346,11 @@ async def api_restore(request: web.Request) -> web.Response:
         try:
             changes.append(_make_change(request, zone["id"], zone["schedule"]))
         except ScheduleError as err:
-            return bad(f"{zone['name']}: {error_nl(err)}")
+            return bad(request, msg("zone_error", zone=zone["name"], error=schedule_msg(err)))
         except EvohomeUnavailable as err:
-            return bad(str(err), 503)
+            return bad(request, err.msg, 503)
     proposal = request.app[PROPOSALS_KEY].add(changes, source=f"back-up {data['created']}")
-    return web.json_response(proposal.as_dict())
+    return web.json_response(proposal.as_dict(lang(request)))
 
 
 def create_app(

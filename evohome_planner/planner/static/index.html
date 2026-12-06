@@ -1,25 +1,27 @@
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="planner-version" content="{{version}}">
 <title>Evohome Planner</title>
-<link rel="stylesheet" href="static/style.css">
+<link rel="stylesheet" href="static/style.css?v={{version}}">
 </head>
 <body>
+<!-- Texts come from static/i18n/<language>.json (data-i18n* attributes). -->
 <header>
   <h1>Evohome Planner <span id="version" class="muted"></span></h1>
   <div class="header-actions">
-    <span id="live" class="live off" title="Automatisch bijwerken">● offline</span>
-    <button id="refresh" class="secondary" title="Gegevens opnieuw laden">↻ Verversen</button>
+    <span id="live" class="live off">● offline</span>
+    <button id="refresh" class="secondary" data-i18n="header.refresh" data-i18n-title="header.refresh_title"></button>
   </div>
 </header>
 
 <nav id="tabs">
-  <a href="#overzicht" data-tab="overzicht">Overzicht</a>
-  <a href="#schemas" data-tab="schemas">Schema's</a>
-  <a href="#backups" data-tab="backups">Back-ups</a>
-  <a href="#instellingen" data-tab="instellingen">Instellingen</a>
+  <a href="#overzicht" data-tab="overzicht" data-i18n="tab.overview"></a>
+  <a href="#schemas" data-tab="schemas" data-i18n="tab.schedules"></a>
+  <a href="#backups" data-tab="backups" data-i18n="tab.backups"></a>
+  <a href="#instellingen" data-tab="instellingen" data-i18n="tab.settings"></a>
 </nav>
 
 <main>
@@ -27,13 +29,12 @@
 
   <section id="tab-overzicht" class="tab">
     <div class="card">
-      <h2>Zones</h2>
+      <h2 data-i18n="overview.zones"></h2>
       <div id="zones"></div>
-      <p class="muted small">Een wijziging aan een knop of in de evohome-app is hier pas na enkele minuten
-        (tot ongeveer 6) te zien: Home Assistant haalt de stand eens per 5 minuten op bij Honeywell.</p>
+      <p class="muted small" data-i18n="overview.delay"></p>
     </div>
     <div class="card">
-      <h2>Activiteit</h2>
+      <h2 data-i18n="overview.activity"></h2>
       <div id="activity"></div>
     </div>
   </section>
@@ -42,103 +43,57 @@
     <div id="schedule-message"></div>
     <div class="card">
       <div class="row space">
-        <h2>Weekschema</h2>
+        <h2 data-i18n="schedule.title"></h2>
         <div class="row">
           <span id="fetched" class="muted small"></span>
-          <button id="reload-schedules" class="secondary small">Opnieuw ophalen</button>
+          <button id="reload-schedules" class="secondary small" data-i18n="schedule.reload"></button>
         </div>
       </div>
       <div id="zone-picker" class="chips"></div>
       <div id="week"></div>
       <div class="row wrap">
-        <button id="copy-zone" class="secondary">Deze zone kopiëren naar…</button>
-        <button id="reset-zone" class="secondary">Wijzigingen van deze zone weggooien</button>
+        <button id="copy-zone" class="secondary" data-i18n="schedule.copy_zone"></button>
+        <button id="reset-zone" class="secondary" data-i18n="schedule.reset_zone"></button>
       </div>
-      <p class="muted small">Sleep een bolletje om de tijd te verschuiven, of tik op een dag om exact te bewerken.
-        Er wordt pas iets naar evohome gestuurd na <b>Voorvertoning</b> → <b>Toepassen</b>.</p>
+      <p class="muted small" data-i18n-html="schedule.hint"></p>
       <details class="help">
-        <summary>Uitleg: hoe werkt het schema?</summary>
-
-        <h3>Zo lees je het schema</h3>
-        <ul>
-          <li>Elke regel is een dag, van 0 tot 24 uur. De kleur is de temperatuur: blauw is koel,
-            geel 18°, oranje 20°, rood 22° en warmer (zie de kleurenbalk).</li>
-          <li>Een <b>bolletje</b> is een <b>schakelmoment</b>: vanaf die tijd geldt die temperatuur,
-            tot het volgende schakelmoment. Net als op het evohome-scherm.</li>
-          <li>Vóór het eerste schakelmoment van een dag geldt de laatste temperatuur van de vorige dag.</li>
-          <li>Per dag zijn 1 tot 6 schakelmomenten mogelijk. Tijden gaan in stappen van 10 minuten,
-            temperaturen in stappen van 0,5° (5 tot 35°).</li>
-          <li>Een <b>•</b> achter een zone of dag betekent: gewijzigd, maar nog niet toegepast.</li>
-        </ul>
-
-        <h3>Knoppen bovenaan</h3>
-        <ul>
-          <li><b>Zones</b> (de knoppen met namen): kies welke zone je ziet en bewerkt.
-            Wijzigingen in meerdere zones blijven bewaard tot je ze toepast of weggooit.</li>
-          <li><b>Opnieuw ophalen</b>: leest de schema's direct opnieuw bij Honeywell, bijvoorbeeld na een wijziging
-            op het evohome-scherm (anders gebeurt dat elk uur). Kan hoogstens eens per 2 minuten.</li>
-        </ul>
-
-        <h3>In het schema</h3>
-        <ul>
-          <li><b>Bolletje slepen</b>: verschuift dat schakelmoment. Het kan niet voorbij het vorige of volgende.</li>
-          <li><b>Tik op een dag</b> (de balk of de dagnaam): opent de bewerker van die dag. Daarin:
-            <ul>
-              <li><b>tijd en temperatuur</b> exact intypen;</li>
-              <li><b>✕</b>: dat schakelmoment verwijderen (minstens één blijft over);</li>
-              <li><b>+ schakelmoment</b>: voegt er een toe, een uur na het laatste, met dezelfde temperatuur;</li>
-              <li><b>Kopiëren naar</b>: vink dagen aan (of kies <b>ma–vr</b> of <b>alle</b>) en klik <b>Kopieer</b>.
-                Die dagen krijgen dan precies dezelfde schakelmomenten;</li>
-              <li><b>Sluiten</b>: klapt de bewerker dicht (je wijzigingen blijven staan).</li>
-            </ul></li>
-        </ul>
-
-        <h3>Knoppen onder het schema</h3>
-        <ul>
-          <li><b>Deze zone kopiëren naar…</b>: neemt het hele weekschema van deze zone (met je wijzigingen)
-            over in de zones die je aanvinkt. Ook dat is pas definitief na Toepassen.</li>
-          <li><b>Wijzigingen van deze zone weggooien</b>: zet deze zone terug naar het schema zoals het nu in evohome staat.</li>
-        </ul>
-
-        <h3>Balk onderaan (verschijnt bij wijzigingen)</h3>
-        <ul>
-          <li><b>Voorvertoning</b>: toont per zone en per dag het oude (doorgestreept) en het nieuwe schema.
-            Er wordt nog niets verstuurd.</li>
-          <li><b>Toepassen</b> (in de voorvertoning): maakt eerst een back-up van alle zones, stuurt de wijziging
-            naar evohome en leest het schema terug ter controle. Dat duurt per zone enkele seconden.
-            Is een zone intussen ergens anders gewijzigd, dan wordt die niet overschreven.</li>
-          <li><b>Annuleren</b>: sluit de voorvertoning; je wijzigingen blijven staan.</li>
-          <li><b>Weggooien</b>: gooit alle nog niet toegepaste wijzigingen in alle zones weg.</li>
-        </ul>
-        <p class="muted small">Iets misgegaan? Op het tabblad <b>Back-ups</b> kun je elke eerdere stand terugzetten.</p>
+        <summary data-i18n="help.title"></summary>
+        <div data-i18n-html="help.body"></div>
       </details>
     </div>
   </section>
 
   <section id="tab-backups" class="tab" hidden>
     <div class="card">
-      <h2>Back-ups</h2>
-      <p class="muted small">Voor elke schrijfactie maakt de app een back-up van alle zones. De nieuwste 50 blijven bewaard.</p>
+      <h2 data-i18n="backups.title"></h2>
+      <p class="muted small" data-i18n="backups.intro"></p>
       <div id="backup-list"></div>
     </div>
   </section>
 
   <section id="tab-instellingen" class="tab" hidden>
     <div class="card">
-      <h2>Terugvallen naar het schema</h2>
-      <p>Een handmatige wijziging (knop, thermostaat, evohome-app) valt na de ingestelde tijd terug naar het schema.</p>
+      <h2 data-i18n="settings.fallback_title"></h2>
+      <p data-i18n="settings.fallback_intro"></p>
       <div id="dry-run"></div>
       <div class="row wrap">
-        <label for="default-minutes">Standaardduur</label>
+        <label for="default-minutes" data-i18n="settings.default_label"></label>
         <select id="default-minutes"></select>
         <span id="default-source" class="muted small"></span>
       </div>
-      <p class="muted small">Een nieuwe duur geldt alleen voor nieuwe wijzigingen; lopende overrides blijven staan.</p>
-      <h3>Per zone</h3>
+      <p class="muted small" data-i18n="settings.default_note"></p>
+      <h3 data-i18n="settings.per_zone"></h3>
       <div id="zone-settings"></div>
     </div>
     <div class="card">
-      <h2>Verbindingen</h2>
+      <h2 data-i18n="settings.language_title"></h2>
+      <div class="row wrap">
+        <select id="language"></select>
+      </div>
+      <p class="muted small" data-i18n="settings.language_note"></p>
+    </div>
+    <div class="card">
+      <h2 data-i18n="settings.connections"></h2>
       <div id="connections"></div>
     </div>
   </section>
@@ -147,8 +102,8 @@
 <div id="changes-bar" hidden>
   <span id="changes-text"></span>
   <div class="row">
-    <button id="discard-all" class="secondary">Weggooien</button>
-    <button id="preview">Voorvertoning</button>
+    <button id="discard-all" class="secondary" data-i18n="changes.discard"></button>
+    <button id="preview" data-i18n="changes.preview"></button>
   </div>
 </div>
 
@@ -162,6 +117,6 @@
 
 <div id="toast" hidden></div>
 
-<script src="static/app.js"></script>
+<script src="static/app.js?v={{version}}"></script>
 </body>
 </html>

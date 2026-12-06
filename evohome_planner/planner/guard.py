@@ -29,6 +29,7 @@ import logging
 from typing import Any
 
 from .ha import HaError, HomeAssistant, evohome_zone
+from .messages import Msg, msg
 from .store import Store
 
 _LOGGER = logging.getLogger(__name__)
@@ -152,15 +153,11 @@ def decide(
     return Decision(Action.SET, minutes)
 
 
-def format_minutes(minutes: int) -> str:
-    return f"{minutes} min" if minutes < 60 else f"{minutes // 60} uur"
-
-
 @dataclass
 class Activity:
     time: datetime
     zone: str
-    text: str
+    text: Msg
     level: str = "info"
 
 
@@ -183,7 +180,7 @@ class Guard:
     def now() -> datetime:
         return datetime.now(timezone.utc)
 
-    def _log(self, zone: ZoneState, text: str, level: str = "info") -> None:
+    def _log(self, zone: ZoneState, text: Msg, level: str = "info") -> None:
         self.activity.appendleft(Activity(self.now(), zone.name, text, level))
         getattr(_LOGGER, "warning" if level == "warning" else "info")("%s: %s", zone.name, text)
 
@@ -254,7 +251,7 @@ class Guard:
         if decision.action is Action.FOLLOWS:
             if self.store.own_override(zone.zone_id):
                 self.store.clear_own_override(zone.zone_id)
-                self._log(zone, "volgt het schema weer")
+                self._log(zone, msg("act_follows_again"))
             self._pending.pop(zone.zone_id, None)
         elif decision.action is Action.ADOPT:
             self._pending.pop(zone.zone_id, None)
@@ -264,20 +261,17 @@ class Guard:
             )
             _LOGGER.debug("%s: eigen override bevestigd tot %s", zone.name, zone.until)
         elif decision.action is Action.LIMIT and first_time:
-            self._log(zone, f"al {MAX_CORRECTIONS} keer gecorrigeerd dit uur; ik wacht", "warning")
+            self._log(zone, msg("act_limit", max=MAX_CORRECTIONS), "warning")
         elif decision.action is Action.SET:
             await self._set(zone, decision.minutes, now, first_time)
 
     async def _set(self, zone: ZoneState, minutes: int, now: datetime, first_time: bool) -> None:
         until = now + timedelta(minutes=minutes)
-        kind = "permanente" if zone.mode == PERMANENT else "handmatige"
+        kind = "permanent" if zone.mode == PERMANENT else "manual"
         if self.store.dry_run:
             if first_time:
-                self._log(
-                    zone,
-                    f"Proefstand: {kind} wijziging naar {zone.target:g} °C; zou een override "
-                    f"van {format_minutes(minutes)} zetten (tot {self.ha.local(until):%H:%M})",
-                )
+                self._log(zone, msg(f"act_dry_{kind}", temp=zone.target, minutes=minutes,
+                                    time=f"{self.ha.local(until):%H:%M}"))
             return
         try:
             await self.ha.command(
@@ -293,13 +287,9 @@ class Guard:
                 }
             )
         except (HaError, TimeoutError) as err:
-            self._log(zone, f"override zetten mislukt: {err}", "warning")
+            self._log(zone, msg("act_set_failed", error=str(err)), "warning")
             return
         self._corrections.setdefault(zone.zone_id, deque()).append(now)
         self._pending[zone.zone_id] = Pending(now, until)
         self.store.set_own_override(zone.zone_id, until, minutes, now)
-        self._log(
-            zone,
-            f"{kind} wijziging naar {zone.target:g} °C; override van "
-            f"{format_minutes(minutes)} gezet",
-        )
+        self._log(zone, msg(f"act_set_{kind}", temp=zone.target, minutes=minutes))

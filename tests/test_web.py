@@ -51,6 +51,7 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
 
         ha = HomeAssistant(None, token="x")
         ha.connected.set()
+        ha.language = "nl"  # default language of the requests below
 
         async def get_states():
             return [state]
@@ -86,7 +87,11 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
         body = await (await self.client.get("/api/state")).json()
         self.assertEqual(body["zones"][0]["name"], "Keuken")
         self.assertTrue(body["settings"]["dry_run"])
+        self.assertEqual(body["language"], "nl")
         self.assertEqual(body["zones"][0]["note"]["text"], "zou 3 uur zetten")
+        body = await (await self.client.get("/api/state", headers={"X-Planner-Lang": "en"})).json()
+        self.assertEqual(body["language"], "en")
+        self.assertEqual(body["zones"][0]["note"]["text"], "would set 3 h")
 
     async def test_settings(self):
         r = await self.client.post("/api/settings", json={"zone_id": "7850499", "choice": "off"})
@@ -138,7 +143,23 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
         r = await self.client.post("/api/proposals", json={"changes": [
             {"zone_id": "7850499", "schedule": {"monday": [{"time": "06:05", "temperature": 20}]}}]})
         self.assertEqual(r.status, 400)
-        self.assertEqual((await r.json())["error"], "maandag: ongeldige tijd 06:05 (stappen van 10 minuten).")
+        body = await r.json()
+        self.assertEqual(body["error"], "maandag: ongeldige tijd 06:05 (stappen van 10 minuten).")
+        self.assertEqual(body["code"], "invalid_time")
+        r = await self.client.post("/api/proposals?lang=en", json={"changes": [
+            {"zone_id": "7850499", "schedule": {"monday": [{"time": "06:05", "temperature": 20}]}}]})
+        self.assertEqual((await r.json())["error"], "Monday: invalid time 06:05 (steps of 10 minutes).")
+
+    async def test_page_has_versioned_files(self):
+        r = await self.client.get("/")
+        html = await r.text()
+        self.assertIn("static/app.js?v=test", html)
+        self.assertNotIn("{{version}}", html)
+        r = await self.client.get("/static/app.js")
+        self.assertEqual(r.headers.get("Cache-Control"), "no-cache")
+        for language in ("nl", "en"):
+            r = await self.client.get(f"/static/i18n/{language}.json")
+            self.assertEqual(r.status, 200)
 
     async def test_backup_name_is_checked(self):
         r = await self.client.get("/api/backups/..%2Fstate.json")

@@ -1,0 +1,211 @@
+"""Texts the server produces (activity, notes, errors, summaries), per language.
+
+A message is kept as a key with values (``Msg``) and only turned into text
+when it is shown, in the language of the request. The web page has its own
+texts in static/i18n/<language>.json.
+
+Adding a language: add a block to MESSAGES and DAY_NAMES, and a file
+static/i18n/<language>.json. Missing keys fall back to English.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+DEFAULT = "en"
+
+DAY_NAMES = {
+    "nl": {
+        "monday": "maandag", "tuesday": "dinsdag", "wednesday": "woensdag", "thursday": "donderdag",
+        "friday": "vrijdag", "saturday": "zaterdag", "sunday": "zondag",
+    },
+    "en": {
+        "monday": "Monday", "tuesday": "Tuesday", "wednesday": "Wednesday", "thursday": "Thursday",
+        "friday": "Friday", "saturday": "Saturday", "sunday": "Sunday",
+    },
+}
+
+MESSAGES: dict[str, dict[str, str]] = {
+    "nl": {
+        # schedule validation
+        "not_a_schedule": "Geen geldig schema.",
+        "unknown_day": "Onbekende dag: {day}.",
+        "missing_day": "Dag ontbreekt: {day}.",
+        "no_switchpoints": "{day}: minstens één schakelmoment nodig.",
+        "too_many_switchpoints": "{day}: hoogstens {max} schakelmomenten.",
+        "invalid_switchpoint": "{day}: onvolledig schakelmoment.",
+        "invalid_time": "{day}: ongeldige tijd {time} (stappen van 10 minuten).",
+        "invalid_temperature": "{day} {time}: temperatuur moet tussen {min} en {max} °C liggen, in stappen van 0,5.",
+        "invalid_state": "{day} {time}: warm water moet aan of uit zijn.",
+        "times_not_ascending": "{day}: tijden moeten oplopen en mogen niet dubbel voorkomen.",
+        # requests
+        "invalid_input": "Ongeldige invoer.",
+        "invalid_input_detail": "Ongeldige invoer: {detail}",
+        "unknown_zone": "Onbekende zone.",
+        "refresh_too_soon": "Net al opgehaald; probeer het over twee minuten opnieuw.",
+        "proposal_gone": "Voorstel bestaat niet (meer); maak het opnieuw.",
+        "nothing_written": "Niets geschreven: {error}",
+        "zone_error": "{zone}: {error}",
+        "backup_invalid": "Back-up onleesbaar: {detail}",
+        # Honeywell
+        "no_account": "Geen e-mailadres en wachtwoord in de app-opties (Configuration; eerst \"Show unused optional configuration options\" aanzetten).",
+        "rate_limited": "Te veel verzoeken bij Honeywell; nieuwe poging na {time}.",
+        "bad_credentials": "E-mailadres of wachtwoord klopt niet (app-opties).",
+        "unreachable": "Honeywell niet bereikbaar ({error}).",
+        "please_wait": "Even wachten.",
+        "not_fetched": "Schema van deze zone is nog niet opgehaald.",
+        "changed_meanwhile": "{zone}: intussen gewijzigd, niet geschreven",
+        "write_failed": "{zone}: schrijven mislukt ({error})",
+        "timeout": "time-out",
+        "readback_differs": "{zone}: geschreven, maar teruglezen geeft iets anders",
+        # guard: notes per zone
+        "note_own": "door de bewaker gezet",
+        "note_would_set": "zou {minutes} zetten",
+        "note_off": "niet bewaakt",
+        "note_limit": "te vaak gecorrigeerd, wacht",
+        "note_wait": "wacht op bevestiging",
+        # guard: activity
+        "act_follows_again": "volgt het schema weer",
+        "act_limit": "al {max} keer gecorrigeerd dit uur; ik wacht",
+        "act_dry_manual": "Proefstand: handmatige wijziging naar {temp} °C; zou een override van {minutes} zetten (tot {time})",
+        "act_dry_permanent": "Proefstand: permanente wijziging naar {temp} °C; zou een override van {minutes} zetten (tot {time})",
+        "act_set_manual": "handmatige wijziging naar {temp} °C; override van {minutes} gezet",
+        "act_set_permanent": "permanente wijziging naar {temp} °C; override van {minutes} gezet",
+        "act_set_failed": "override zetten mislukt: {error}",
+        # summaries
+        "no_changes": "Geen wijzigingen.",
+        "none": "(geen)",
+        "on": "aan",
+        "off": "uit",
+        "min": "{n} min",
+        "hours": "{n} uur",
+    },
+    "en": {
+        "not_a_schedule": "Not a valid schedule.",
+        "unknown_day": "Unknown day: {day}.",
+        "missing_day": "Day missing: {day}.",
+        "no_switchpoints": "{day}: at least one switchpoint needed.",
+        "too_many_switchpoints": "{day}: at most {max} switchpoints.",
+        "invalid_switchpoint": "{day}: incomplete switchpoint.",
+        "invalid_time": "{day}: invalid time {time} (steps of 10 minutes).",
+        "invalid_temperature": "{day} {time}: temperature must be between {min} and {max} °C, in steps of 0.5.",
+        "invalid_state": "{day} {time}: hot water must be on or off.",
+        "times_not_ascending": "{day}: times must go up and may not repeat.",
+        "invalid_input": "Invalid input.",
+        "invalid_input_detail": "Invalid input: {detail}",
+        "unknown_zone": "Unknown zone.",
+        "refresh_too_soon": "Just fetched; try again in two minutes.",
+        "proposal_gone": "Proposal does not exist (any more); make it again.",
+        "nothing_written": "Nothing written: {error}",
+        "zone_error": "{zone}: {error}",
+        "backup_invalid": "Backup cannot be read: {detail}",
+        "no_account": "No email address and password in the app options (Configuration; first turn on \"Show unused optional configuration options\").",
+        "rate_limited": "Too many requests at Honeywell; next try after {time}.",
+        "bad_credentials": "Email address or password is wrong (app options).",
+        "unreachable": "Honeywell not reachable ({error}).",
+        "please_wait": "Please wait.",
+        "not_fetched": "The schedule of this zone has not been fetched yet.",
+        "changed_meanwhile": "{zone}: changed in the meantime, not written",
+        "write_failed": "{zone}: writing failed ({error})",
+        "timeout": "time-out",
+        "readback_differs": "{zone}: written, but reading back gives something else",
+        "note_own": "set by the guard",
+        "note_would_set": "would set {minutes}",
+        "note_off": "not guarded",
+        "note_limit": "corrected too often, waiting",
+        "note_wait": "waiting for confirmation",
+        "act_follows_again": "follows the schedule again",
+        "act_limit": "corrected {max} times this hour already; waiting",
+        "act_dry_manual": "Trial mode: manual change to {temp} °C; would set an override of {minutes} (until {time})",
+        "act_dry_permanent": "Trial mode: permanent change to {temp} °C; would set an override of {minutes} (until {time})",
+        "act_set_manual": "manual change to {temp} °C; override of {minutes} set",
+        "act_set_permanent": "permanent change to {temp} °C; override of {minutes} set",
+        "act_set_failed": "setting the override failed: {error}",
+        "no_changes": "No changes.",
+        "none": "(none)",
+        "on": "on",
+        "off": "off",
+        "min": "{n} min",
+        "hours": "{n} h",
+    },
+}
+
+LANGUAGES = tuple(MESSAGES)
+
+
+def pick(value: str | None, fallback: str = DEFAULT) -> str:
+    """A supported language from e.g. "nl", "nl-NL" or "en-GB,en;q=0.9"."""
+    for part in (value or "").replace(";", ",").split(","):
+        code = part.strip().lower()[:2]
+        if code in MESSAGES:
+            return code
+    return fallback if fallback in MESSAGES else DEFAULT
+
+
+def template(lang: str, key: str) -> str:
+    return MESSAGES.get(lang, {}).get(key) or MESSAGES[DEFAULT].get(key) or key
+
+
+def day_name(lang: str, day: str) -> str:
+    return DAY_NAMES.get(lang, DAY_NAMES[DEFAULT]).get(str(day).lower(), str(day))
+
+
+def number(lang: str, value: float, decimals: int | None = None) -> str:
+    text = f"{value:.{decimals}f}" if decimals is not None else f"{value:g}"
+    return text.replace(".", ",") if lang == "nl" else text
+
+
+def duration(lang: str, minutes: int) -> str:
+    if minutes < 60:
+        return template(lang, "min").format(n=minutes)
+    return template(lang, "hours").format(n=number(lang, minutes / 60))
+
+
+@dataclass(frozen=True)
+class Msg:
+    """A message to translate later. Values may be Msg themselves."""
+
+    key: str
+    params: dict[str, Any] = field(default_factory=dict)
+
+    def text(self, lang: str = DEFAULT) -> str:
+        values = {}
+        for name, value in self.params.items():
+            if isinstance(value, Msg):
+                value = value.text(lang)
+            elif name == "day":
+                value = day_name(lang, value)
+            elif name == "minutes":
+                value = duration(lang, int(value))
+            elif name in ("temp", "min", "max"):
+                try:
+                    value = number(lang, float(value))
+                except (TypeError, ValueError):
+                    pass
+            values[name] = value
+        try:
+            return template(lang, self.key).format(**values)
+        except (KeyError, IndexError, ValueError):
+            return template(lang, self.key)
+
+    def __str__(self) -> str:  # logs are in English
+        return self.text(DEFAULT)
+
+
+def msg(key: str, **params: Any) -> Msg:
+    return Msg(key, params)
+
+
+def describe_points(lang: str, points: list[dict[str, Any]]) -> str:
+    """Short text for one day, e.g. "06:00 20,0° · 22:00 15,0°"."""
+    if not points:
+        return template(lang, "none")
+    parts = []
+    for point in points:
+        if "temperature" in point:
+            value = f"{number(lang, float(point['temperature']), 1)}°"
+        else:
+            value = template(lang, str(point.get("state", "?")))
+        parts.append(f"{point['time']} {value}")
+    return " · ".join(parts)

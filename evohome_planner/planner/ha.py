@@ -80,6 +80,7 @@ class HomeAssistant:
         self.version: str | None = None
         self.last_error: str | None = None
         self.time_zone: tzinfo | None = None
+        self.language: str | None = None  # e.g. "nl"; default language of the app
 
     def local(self, moment: datetime) -> datetime:
         """A time in Home Assistant's time zone (for display)."""
@@ -100,7 +101,7 @@ class HomeAssistant:
     async def run(self) -> None:
         """Connect and stay connected until cancelled."""
         if not self.configured:
-            self.last_error = "Geen SUPERVISOR_TOKEN: draait de app buiten Home Assistant?"
+            self.last_error = "No SUPERVISOR_TOKEN: is the app running outside Home Assistant?"
             _LOGGER.warning(self.last_error)
             return
         delay = 1
@@ -153,6 +154,7 @@ class HomeAssistant:
     async def _load_time_zone(self) -> None:
         try:
             config = await self.command({"type": "get_config"})
+            self.language = config.get("language")
             self.time_zone = ZoneInfo(config["time_zone"])
         except (HaError, TimeoutError, KeyError, TypeError, ZoneInfoNotFoundError) as err:
             _LOGGER.warning("Tijdzone van Home Assistant onbekend: %s", err)
