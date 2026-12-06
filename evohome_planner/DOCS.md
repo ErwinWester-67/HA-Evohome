@@ -16,6 +16,11 @@ To read and change schedules, the app needs your Total Connect Comfort account
   app then waits 30 minutes before trying again, so Honeywell does not lock
   the account.
 
+## Look
+
+The page follows the light or dark mode and the colours of your Home Assistant
+theme (Profile → Theme), and changes along within a few seconds.
+
 ## Schedules
 
 Tab **Schema's**: pick a zone. Each day is a bar from 0 to 24 h, coloured by

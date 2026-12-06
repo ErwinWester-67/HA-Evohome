@@ -4,12 +4,24 @@
   --banner: #fff4d6; --banner-line: #f0c36d; --input: #fff; --input-line: #c4c9d2;
   --chip: #eef1f6; --bar: #e9ecf1;
 }
+/* Dark colours: when Home Assistant is dark (data-theme set by app.js), or,
+   outside Home Assistant, when the browser prefers dark. Colours of the HA
+   theme itself are set inline by app.js and win over these. */
+:root[data-theme="dark"] {
+  --bg: #111418; --card: #1c2027; --text: #e6e9ef; --muted: #9aa3b2; --line: #2a2f38;
+  --accent: #4a7fd6; --banner: #3a2f14; --banner-line: #6b5420; --input: #111418;
+  --input-line: #3a404b; --chip: #2a2f38; --bar: #2a2f38;
+  --ok: #5cc27e; --warn: #e0a03a; --bad: #f07167;
+  color-scheme: dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #111418; --card: #1c2027; --text: #e6e9ef; --muted: #9aa3b2; --line: #2a2f38;
     --accent: #4a7fd6; --banner: #3a2f14; --banner-line: #6b5420; --input: #111418;
     --input-line: #3a404b; --chip: #2a2f38; --bar: #2a2f38;
     --ok: #5cc27e; --warn: #e0a03a; --bad: #f07167;
+    color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+- The page follows Home Assistant's light/dark mode and the colours of the
+  active theme (accent, backgrounds, text), also when the theme changes.
+  Outside Home Assistant it follows the browser setting.
+
 ## 0.3.1
 
 - Email address is an email field again. Empty account fields are hidden by

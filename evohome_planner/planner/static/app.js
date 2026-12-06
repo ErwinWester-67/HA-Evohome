@@ -595,6 +595,65 @@ function openDialog(title, bodyHtml, buttons) {
   $("dialog").showModal();
 }
 
+// ---------- theme of Home Assistant ----------
+// Through ingress the page runs in a frame of Home Assistant, on the same origin,
+// so it may read whether HA is dark and the colours of the HA theme. Outside HA
+// (or if anything fails) the browser setting is used, via style.css.
+
+// Our colour -> HA theme variable(s), first one that is set wins.
+const THEME_MAP = {
+  "--bg": ["--primary-background-color"],
+  "--card": ["--card-background-color", "--ha-card-background"],
+  "--text": ["--primary-text-color"],
+  "--muted": ["--secondary-text-color"],
+  "--line": ["--divider-color"],
+  "--accent": ["--primary-color"],
+  "--accent-text": ["--text-primary-color"],
+  "--ok": ["--success-color"],
+  "--warn": ["--warning-color"],
+  "--bad": ["--error-color"],
+  "--chip": ["--secondary-background-color"],
+  "--bar": ["--secondary-background-color"],
+  "--input": ["--card-background-color", "--ha-card-background"],
+  "--input-line": ["--divider-color"],
+};
+
+function readHaTheme() {
+  try {
+    if (window.parent === window) return null;
+    const doc = window.parent.document;
+    const root = doc.querySelector("home-assistant");
+    const dark = root?.hass?.themes?.darkMode;
+    if (typeof dark !== "boolean") return null;
+    const style = window.parent.getComputedStyle(doc.documentElement);
+    const colours = {};
+    for (const [ours, theirs] of Object.entries(THEME_MAP)) {
+      for (const name of theirs) {
+        const value = style.getPropertyValue(name).trim();
+        if (value) { colours[ours] = value; break; }
+      }
+    }
+    return { dark, colours };
+  } catch {
+    return null; // not inside Home Assistant, or not allowed
+  }
+}
+
+let themeKey = "";
+function syncTheme() {
+  const theme = readHaTheme();
+  const key = JSON.stringify(theme);
+  if (key === themeKey) return;
+  themeKey = key;
+  const root = document.documentElement;
+  for (const name of Object.keys(THEME_MAP)) root.style.removeProperty(name);
+  if (!theme) { root.removeAttribute("data-theme"); return; }
+  root.setAttribute("data-theme", theme.dark ? "dark" : "light");
+  for (const [name, value] of Object.entries(theme.colours)) root.style.setProperty(name, value);
+}
+syncTheme();
+setInterval(syncTheme, 2000); // follow a change of theme in Home Assistant
+
 // ---------- start ----------
 
 $("refresh").addEventListener("click", () => loadAll().then(() => toast("Bijgewerkt")));
