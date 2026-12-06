@@ -97,7 +97,15 @@ async function api(path, options = {}) {
   const response = await fetch(path, init);
   let data = null;
   try { data = await response.json(); } catch { /* not JSON */ }
+  if (response.status === 401 && !data) {
+    // Not from the app: Home Assistant refuses the page because its session
+    // expired (for example after the screen of a phone was off).
+    const err = new Error(t("session.expired"));
+    err.expired = true;
+    throw err;
+  }
   if (!response.ok) throw new Error(data?.error || t("common.error", { status: response.status }));
+  if (app.expired) setExpired(false);
   return data;
 }
 
@@ -167,20 +175,36 @@ async function loadBackups() {
   app.backups = await api("api/backups");
   renderBackups();
 }
-async function loadAll() {
+async function loadAll(retried = false) {
   const results = await Promise.allSettled([loadState(), loadSchedules(), loadBackups()]);
   const failed = results.find((r) => r.status === "rejected");
-  if (failed) toast(t("common.load_failed", { error: failed.reason.message }), true);
+  if (!failed) return;
+  if (failed.reason.expired) {
+    // Home Assistant often renews the session itself just after waking up: try once more.
+    if (!retried) { await new Promise((r) => setTimeout(r, 2000)); return loadAll(true); }
+    setExpired(true);
+    return;
+  }
+  toast(t("common.load_failed", { error: failed.reason.message }), true);
+}
+function setExpired(on) {
+  app.expired = on;
+  $("expired").hidden = !on;
+  setLive(app.live);
 }
 
 // ---------- push (WebSocket) with fallback ----------
 
 let retry = 1000;
+let pushSocket = null;
+let pushTimer = null;
 function connectPush() {
+  clearTimeout(pushTimer);
   const url = new URL("ws", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   let ws;
   try { ws = new WebSocket(url); } catch { return schedulePush(); }
+  pushSocket = ws;
   ws.onopen = () => { retry = 1000; setLive(true); loadAll(); };
   ws.onmessage = (event) => {
     let msg; try { msg = JSON.parse(event.data); } catch { return; }
@@ -193,16 +217,26 @@ function connectPush() {
   ws.onclose = () => { setLive(false); schedulePush(); };
 }
 function schedulePush() {
-  setTimeout(connectPush, retry);
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(connectPush, retry);
   retry = Math.min(retry * 2, 30000);
 }
 function setLive(on) {
   app.live = on;
+  const status = app.expired ? "expired" : on ? "on" : "off";
   const el = $("live");
-  el.className = `live ${on ? "on" : "off"}`;
-  el.textContent = t(on ? "live.on" : "live.off");
-  el.title = t(on ? "live.on_title" : "live.off_title");
+  el.className = `live ${status}`;
+  el.textContent = t(`live.${status}`);
+  el.title = t(`live.${status}_title`);
 }
+// Back after the screen was off or the app was in the background:
+// fetch again and reconnect at once instead of waiting for the next try.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  const busy = pushSocket && pushSocket.readyState <= WebSocket.OPEN;
+  if (!busy) { retry = 1000; connectPush(); }
+  loadAll();
+});
 // Fallback: without a live connection, reload the state every minute.
 setInterval(() => { if (!app.live && !document.hidden) loadState().catch(() => {}); }, 60000);
 
@@ -400,8 +434,8 @@ function barHtml(schedule, index, dhw) {
     const width = ((b - a) / 1440) * 100;
     const color = dhw ? (v === "on" ? "#d9480f" : "#868e96") : tempColor(v);
     const ink = dhw ? "#fff" : tempText(v);
-    const label = width > 7 ? (dhw ? t(v === "on" ? "schedule.on" : "schedule.off") : `${fmtNumber(v)}°`) : "";
-    return `<div class="seg" style="left:${(a / 1440) * 100}%;width:${width}%;background:${color};color:${ink}">${label}</div>`;
+    const label = dhw ? t(v === "on" ? "schedule.on" : "schedule.off") : `${fmtNumber(v)}°`;
+    return `<div class="seg" style="left:${(a / 1440) * 100}%;width:${width}%;background:${color};color:${ink}"><span>${label}</span></div>`;
   }).join("");
   html += points.map((p, i) =>
     `<div class="handle" data-point="${i}" style="left:${(toMin(p.time) / 1440) * 100}%" title="${p.time}"></div>`).join("");
@@ -783,6 +817,10 @@ setInterval(() => { if (languageChoice() === "auto" && autoLanguage() !== LANG &
 // Escape closes the editor of a day.
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && app.openDay && !$("dialog").open) { app.openDay = null; renderEditor(); }
+});
+// Reload the whole Home Assistant page: that gives this page a new session.
+$("reload").addEventListener("click", () => {
+  try { window.top.location.reload(); } catch { location.reload(); }
 });
 $("refresh").addEventListener("click", () => loadAll().then(() => toast(t("header.refresh_done"))));
 window.addEventListener("beforeunload", (e) => { if (changedZones().length) { e.preventDefault(); e.returnValue = ""; } });

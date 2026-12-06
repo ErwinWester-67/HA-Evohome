@@ -9,6 +9,10 @@
   "live.off": "● offline",
   "live.on_title": "Wijzigingen verschijnen vanzelf",
   "live.off_title": "Geen live-verbinding; gebruik Verversen (of wacht: elke minuut)",
+  "live.expired": "● sessie verlopen",
+  "live.expired_title": "Home Assistant weigert de pagina; herlaad de pagina",
+  "session.expired": "De verbinding met Home Assistant is verlopen (bijvoorbeeld nadat het scherm uit is geweest). Herlaad de pagina.",
+  "session.reload": "Herladen",
 
   "tab.overview": "Overzicht",
   "tab.schedules": "Schema's",

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.7
+
+- After the screen has been off (for example on a phone), the page fetches
+  its data again by itself. If Home Assistant's session for the page has
+  expired, a clear message with a Reload button appears instead of
+  "Error 401", and the status shows "session expired".
+- Temperatures are only shown in blocks wide enough for them, so a narrow
+  block no longer shows a cut-off label.
+- The tabs are more compact on narrow screens, so all four fit.
+
 ## 0.5.6
 
 - Package: the example temperature is a quoted string, so the Home Assistant

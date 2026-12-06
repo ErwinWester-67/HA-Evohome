@@ -38,6 +38,10 @@ nav { display: flex; gap: 4px; padding: 0 12px; max-width: 960px; margin: 0 auto
 nav a { padding: 8px 14px; border-radius: 999px; color: var(--text); text-decoration: none;
         white-space: nowrap; }
 nav a.active { background: var(--accent); color: var(--accent-text); }
+@media (max-width: 480px) {
+  nav { gap: 2px; padding: 0 8px; }
+  nav a { padding: 6px 9px; font-size: .875rem; }
+}
 .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px;
         box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .muted { color: var(--muted); } .small { font-size: .85rem; }
@@ -62,6 +66,8 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
           background: color-mix(in srgb, var(--warn) 16%, var(--card));
           border-color: color-mix(in srgb, var(--warn) 55%, var(--card)); }
 .live { font-size: .85rem; } .live.on { color: var(--ok); } .live.off { color: var(--muted); }
+.live.expired { color: var(--bad); }
+#expired button { margin-left: 8px; }
 .header-actions { display: flex; gap: 10px; align-items: center; }
 
 /* zones overview */
@@ -82,7 +88,10 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .bar { position: relative; height: 38px; border-radius: 8px; background: var(--bar);
        overflow: visible; touch-action: none; cursor: pointer; }
 .seg { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center;
-       font-size: .8rem; font-weight: 600; color: #fff; overflow: hidden; white-space: nowrap; }
+       font-size: .8rem; font-weight: 600; color: #fff; overflow: hidden; white-space: nowrap;
+       container-type: inline-size; }
+/* Only show the temperature when the block is wide enough (the handle covers its left edge). */
+@container (max-width: 47px) { .seg span { display: none; } }
 .legend { margin: 0 0 12px 42px; max-width: 420px; }
 .legend-bar { height: 10px; border-radius: 5px; }
 .legend-labels { position: relative; height: 16px; font-size: .7rem; color: var(--muted); }

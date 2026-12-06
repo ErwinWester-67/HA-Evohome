@@ -9,6 +9,10 @@
   "live.off": "● offline",
   "live.on_title": "Changes appear by themselves",
   "live.off_title": "No live connection; use Refresh (or wait: every minute)",
+  "live.expired": "● session expired",
+  "live.expired_title": "Home Assistant refuses the page; reload the page",
+  "session.expired": "The connection to Home Assistant has expired (for example after the screen was off). Reload the page.",
+  "session.reload": "Reload",
 
   "tab.overview": "Overview",
   "tab.schedules": "Schedules",
