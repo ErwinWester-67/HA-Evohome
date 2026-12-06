@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.3
+
+- Schedule colours: a smooth scale from blue (cold) via yellow (18 °C) and
+  orange (20 °C) to red (22 °C and warmer), with a colour legend above the
+  week. Text on light colours is dark, so it stays readable.
+- Help text on the Schema's tab: how to read the schedule and what each button does.
+- New square icon and logo (white flame and clock on a blue-to-red gradient).
+- The trial-mode banner takes its colours from the theme, so its text is
+  readable in every theme. Dark themes are also recognised by their background
+  colour, not only by Home Assistant's dark mode.
+
 ## 0.3.2
 
 - The page follows Home Assistant's light/dark mode and the colours of the

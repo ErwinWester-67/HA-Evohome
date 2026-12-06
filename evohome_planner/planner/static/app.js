@@ -62,11 +62,41 @@ function toast(text, error = false) {
   toastTimer = setTimeout(() => { el.hidden = true; }, error ? 7000 : 4000);
 }
 
-// Temperature colour: blue (cold) to red (warm).
-function tempColor(t) {
-  // 14 °C and colder: blue; 22 °C and warmer: red.
-  const x = Math.max(0, Math.min(1, (t - 14) / 8));
-  return `hsl(${Math.round(210 - x * 200)} 65% ${Math.round(46 + Math.sin(x * Math.PI) * 4)}%)`;
+// Temperature colour: a smooth scale from blue (cold) to red (hot).
+// 18 °C yellow, 20 °C orange, 22 °C and warmer red.
+const TEMP_STOPS = [
+  [12, [37, 99, 235]],   // blue: cold
+  [16, [96, 165, 250]],  // light blue
+  [18, [250, 204, 21]],  // yellow
+  [20, [249, 115, 22]],  // orange
+  [22, [220, 38, 38]],   // red: warm
+  [25, [185, 28, 28]],   // deeper red: hot
+];
+function tempRgb(t) {
+  if (t <= TEMP_STOPS[0][0]) return TEMP_STOPS[0][1];
+  for (let i = 1; i < TEMP_STOPS.length; i++) {
+    const [t1, c1] = TEMP_STOPS[i];
+    if (t <= t1) {
+      const [t0, c0] = TEMP_STOPS[i - 1];
+      const x = (t - t0) / (t1 - t0);
+      return c0.map((v, k) => Math.round(v + (c1[k] - v) * x));
+    }
+  }
+  return TEMP_STOPS[TEMP_STOPS.length - 1][1];
+}
+function tempColor(t) { return `rgb(${tempRgb(t).join(" ")})`; }
+// Dark text on light colours (yellow, light blue), white text on dark ones.
+function tempText(t) {
+  const [r, g, b] = tempRgb(t);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#1f2a3c" : "#fff";
+}
+function legendHtml() {
+  const from = 10, to = 26;
+  const stops = TEMP_STOPS.map(([t]) => `${tempColor(t)} ${((t - from) / (to - from)) * 100}%`).join(", ");
+  const labels = [12, 15, 18, 20, 22, 25]
+    .map((t) => `<span style="left:${((t - from) / (to - from)) * 100}%">${t}°</span>`).join("");
+  return `<div class="legend"><div class="legend-bar" style="background:linear-gradient(to right, ${tempColor(from)} 0%, ${stops}, ${tempColor(to)} 100%)"></div>
+    <div class="legend-labels">${labels}</div></div>`;
 }
 
 // ---------- loading ----------
@@ -270,7 +300,8 @@ Vul e-mailadres en wachtwoord in bij <b>Configuration</b> van de app (die velden
   const schedule = current(app.zone);
   const ticks = [0, 3, 6, 9, 12, 15, 18, 21, 24]
     .map((h) => `<span style="left:${(h / 24) * 100}%">${h}</span>`).join("");
-  let html = `<div class="ticks"><div></div><div>${ticks}</div></div>`;
+  let html = zone.dhw ? "" : legendHtml();
+  html += `<div class="ticks"><div></div><div>${ticks}</div></div>`;
   DAYS.forEach((day, i) => {
     const changed = !same(schedule[day], zone.schedule[day]);
     html += `<div class="day">
@@ -302,8 +333,9 @@ function barHtml(schedule, index, dhw) {
   let html = segs.map(([a, b, v]) => {
     const width = ((b - a) / 1440) * 100;
     const color = dhw ? (v === "on" ? "#d9480f" : "#868e96") : tempColor(v);
+    const ink = dhw ? "#fff" : tempText(v);
     const label = width > 7 ? (dhw ? (v === "on" ? "aan" : "uit") : `${Number(v).toLocaleString("nl-NL")}°`) : "";
-    return `<div class="seg" style="left:${(a / 1440) * 100}%;width:${width}%;background:${color}">${label}</div>`;
+    return `<div class="seg" style="left:${(a / 1440) * 100}%;width:${width}%;background:${color};color:${ink}">${label}</div>`;
   }).join("");
   html += points.map((p, i) =>
     `<div class="handle" data-point="${i}" style="left:${(toMin(p.time) / 1440) * 100}%" title="${p.time}"></div>`).join("");
@@ -633,10 +665,28 @@ function readHaTheme() {
         if (value) { colours[ours] = value; break; }
       }
     }
-    return { dark, colours };
+    // Some themes are dark without HA's dark mode: also look at the background.
+    const bg = luminance(colours["--bg"]);
+    return { dark: bg == null ? dark : bg < 0.4, colours };
   } catch {
     return null; // not inside Home Assistant, or not allowed
   }
+}
+
+// Relative luminance 0 (black) .. 1 (white) of any CSS colour, or null.
+function luminance(colour) {
+  if (!colour) return null;
+  const probe = document.createElement("span");
+  probe.style.color = colour;
+  document.body.appendChild(probe);
+  const rgb = getComputedStyle(probe).color.match(/[\d.]+/g);
+  probe.remove();
+  if (!rgb || rgb.length < 3) return null;
+  const [r, g, b] = rgb.slice(0, 3).map((v) => {
+    const x = Number(v) / 255;
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 let themeKey = "";
