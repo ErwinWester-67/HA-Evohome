@@ -10,9 +10,11 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import datetime, tzinfo
 import logging
 import os
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import aiohttp
 
@@ -72,10 +74,16 @@ class HomeAssistant:
         self._next_id = 1
         self._pending: dict[int, asyncio.Future] = {}
         self._handlers: list[EventHandler] = []
+        self._tasks: set[asyncio.Task] = set()
         self._on_connect: list[Callable[[], Awaitable[None]]] = []
         self.connected = asyncio.Event()
         self.version: str | None = None
         self.last_error: str | None = None
+        self.time_zone: tzinfo | None = None
+
+    def local(self, moment: datetime) -> datetime:
+        """A time in Home Assistant's time zone (for display)."""
+        return moment.astimezone(self.time_zone) if self.time_zone else moment.astimezone()
 
     @property
     def configured(self) -> bool:
@@ -133,6 +141,7 @@ class HomeAssistant:
 
             listener = asyncio.create_task(self._listen(ws))
             try:
+                await self._load_time_zone()
                 if self._handlers:
                     await self.command({"type": "subscribe_events", "event_type": "state_changed"})
                 for callback in self._on_connect:
@@ -140,6 +149,13 @@ class HomeAssistant:
                 await listener
             finally:
                 listener.cancel()
+
+    async def _load_time_zone(self) -> None:
+        try:
+            config = await self.command({"type": "get_config"})
+            self.time_zone = ZoneInfo(config["time_zone"])
+        except (HaError, TimeoutError, KeyError, TypeError, ZoneInfoNotFoundError) as err:
+            _LOGGER.warning("Tijdzone van Home Assistant onbekend: %s", err)
 
     async def _listen(self, ws: aiohttp.ClientWebSocketResponse) -> None:
         async for msg in ws:
@@ -162,11 +178,19 @@ class HomeAssistant:
         elif kind == "event":
             event = message.get("event") or {}
             if event.get("event_type") == "state_changed":
+                # Run handlers in their own task: a handler may send a command,
+                # and its result only arrives while this listener keeps reading.
                 for handler in self._handlers:
-                    try:
-                        await handler(event.get("data") or {})
-                    except Exception:  # one bad event must not stop the connection
-                        _LOGGER.exception("Fout bij verwerken van statuswijziging")
+                    task = asyncio.create_task(self._run_handler(handler, event.get("data") or {}))
+                    self._tasks.add(task)
+                    task.add_done_callback(self._tasks.discard)
+
+    @staticmethod
+    async def _run_handler(handler: EventHandler, data: dict[str, Any]) -> None:
+        try:
+            await handler(data)
+        except Exception:  # one bad event must not stop the connection
+            _LOGGER.exception("Fout bij verwerken van statuswijziging")
 
     async def command(self, payload: dict[str, Any], timeout: float = 30) -> Any:
         """Send a command and return its result."""

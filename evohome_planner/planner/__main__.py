@@ -10,10 +10,12 @@ import aiohttp
 from aiohttp import web
 
 from . import options as options_module
+from .guard import Guard
 from .ha import HomeAssistant
+from .store import Store
 from .web import PORT, create_app
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 async def main() -> None:
@@ -26,10 +28,15 @@ async def main() -> None:
     log.info("Evohome Planner %s start (%r)", VERSION, options)
 
     async with aiohttp.ClientSession() as session:
+        store = Store(options_module.data_dir() / "state.json", options.default_duration_minutes)
         ha = HomeAssistant(session)
-        ha_task = asyncio.create_task(ha.run())
+        guard = Guard(ha, store)
+        ha.on_state_changed(guard.handle_state_changed)
+        ha.on_connect(guard.check_all)  # judge all zones at start and after a reconnect
+        log.info("Bewaker: proefstand %s", "aan" if store.dry_run else "uit")
+        tasks = [asyncio.create_task(ha.run()), asyncio.create_task(guard.run_periodic())]
 
-        runner = web.AppRunner(create_app(ha, options, VERSION))
+        runner = web.AppRunner(create_app(ha, options, VERSION, store, guard))
         await runner.setup()
         await web.TCPSite(runner, "0.0.0.0", PORT).start()
         log.info("Webpagina luistert op poort %s", PORT)
@@ -37,9 +44,11 @@ async def main() -> None:
         try:
             await asyncio.Event().wait()  # until the container stops
         finally:
-            ha_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await ha_task
+            for task in tasks:
+                task.cancel()
+            for task in tasks:
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
             await runner.cleanup()
 
 

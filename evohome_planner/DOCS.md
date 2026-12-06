@@ -1,6 +1,29 @@
 # Evohome Planner
 
-User documentation follows once the app can be installed.
+## Override guard
+
+A manual change (evohome app, thermostat, radiator valve, Home Assistant)
+falls back to the schedule after a set time, counted from the moment the app
+sees the change. Switchpoints during that time are ignored; afterwards the zone
+follows the schedule of that moment.
+
+- **Trial mode** ("proefstand") is on after installation: the page and the log
+  show what the guard would do, but nothing is changed. Turn it off on the page.
+- **Duration:** default from the app option (3 hours); change it on the page.
+  Per zone: default, 30 min, 1, 2, 3, 4 hours, or off (zone is left alone).
+  A new duration only applies to new changes.
+- Also permanent overrides fall back after the duration.
+- **Reaction time: a few minutes (up to about 6).** Nothing happens at once,
+  and that is normal. A turn of a radiator valve travels by radio to the
+  evohome controller, then through the gateway to the Honeywell cloud. The
+  built-in evohome integration asks the cloud for the state every 5 minutes
+  (more often is not allowed: Honeywell limits requests). The guard only sees
+  the change once Home Assistant has it; it never asks Honeywell itself.
+- Safety: at most 3 corrections per zone per hour.
+- Settings and the end times the guard set are kept in `/data/state.json`.
+
+It uses `evohome.set_zone_override` (target: the zone's climate entity,
+`setpoint`, `duration` up to 1 day) of the built-in integration.
 
 ## Data formats (established 2026-12-06)
 
