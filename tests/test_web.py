@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "evohome_planner"))
 
@@ -89,10 +90,21 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(body["settings"]["dry_run"])
         self.assertEqual(body["language"], "en")
         self.assertEqual(body["zones"][0]["note"]["text"], "would set 3 h")
+        self.assertTrue(body["api_address"].startswith("http://"))
+        self.assertTrue(body["api_address"].endswith(":8099"))
         # The web page asks for its own language (here Dutch).
         body = await (await self.client.get("/api/state", headers={"X-Planner-Lang": "nl"})).json()
         self.assertEqual(body["language"], "nl")
         self.assertEqual(body["zones"][0]["note"]["text"], "zou 3 uur zetten")
+
+    async def test_package_download(self):
+        with mock.patch.dict(os.environ, {"PLANNER_HOSTNAME": "abc12345-evohome-planner"}):
+            r = await self.client.get("/package/evohome_planner.yaml")
+            text = await r.text()
+        self.assertEqual(r.status, 200)
+        self.assertIn("attachment", r.headers["Content-Disposition"])
+        self.assertIn("http://abc12345-evohome-planner:8099/api/zones", text)
+        self.assertNotIn("http://local-evohome-planner:8099", text)
 
     async def test_settings(self):
         r = await self.client.post("/api/settings", json={"zone_id": "1000001", "choice": "off"})

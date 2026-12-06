@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.5
+
+- New card Settings → Scripts: download the Home Assistant package with the
+  app's own address already filled in (an app installed from GitHub has a
+  different address than `local-evohome-planner`), with the install steps.
+  The address itself is shown too, with a Copy button.
+- The package file moved into the app (`planner/package/`).
+- DOCS.md explains the package as an optional manual step.
+
 ## 0.5.4
 
 - New manual in English and Dutch (`docs/`), with examples; shorter app

@@ -14,6 +14,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import socket
 
 from aiohttp import web
 
@@ -34,7 +35,18 @@ _LOGGER = logging.getLogger(__name__)
 INGRESS_IP = "172.30.32.2"
 HA_CORE_IP = "172.30.32.1"  # Home Assistant itself: only the /api/ routes
 PORT = 8099
+
+
+def api_address() -> str:
+    """The address Home Assistant uses to reach this app (for the package).
+
+    The Supervisor gives each app container its own host name: "local-..." for a
+    local app, "<repository code>-..." for an app from a repository."""
+    host = os.environ.get("PLANNER_HOSTNAME") or socket.gethostname()
+    return f"http://{host}:{PORT}"
 STATIC = Path(__file__).resolve().parent / "static"
+PACKAGE = Path(__file__).resolve().parent / "package" / "evohome_planner.yaml"
+PACKAGE_ADDRESS = "http://local-evohome-planner:8099"
 MANUAL_REFRESH_GAP = timedelta(minutes=2)
 
 HA_KEY = web.AppKey("ha", HomeAssistant)
@@ -115,6 +127,17 @@ def _zone_note(store: Store, guard: Guard, zone_id: str, language: str) -> dict:
     return {"kind": note[0], "text": note[1].text(language)}
 
 
+async def package(request: web.Request) -> web.Response:
+    """The Home Assistant package, with this app's own address filled in."""
+    text = PACKAGE.read_text(encoding="utf-8").replace(PACKAGE_ADDRESS, api_address())
+    return web.Response(
+        text=text,
+        content_type="text/plain",
+        charset="utf-8",
+        headers={"Content-Disposition": 'attachment; filename="evohome_planner.yaml"'},
+    )
+
+
 async def api_state(request: web.Request) -> web.Response:
     ha = request.app[HA_KEY]
     store = request.app[STORE_KEY]
@@ -143,6 +166,7 @@ async def api_state(request: web.Request) -> web.Response:
         {
             "version": request.app[VERSION_KEY],
             "language": language,
+            "api_address": api_address(),
             "now": iso(guard.now()),
             "ha": {"connected": ha.connected.is_set(), "version": ha.version, "error": ha.last_error},
             "evohome": {
@@ -585,6 +609,7 @@ def create_app(
     app.router.add_get("/", index)
     app.router.add_static("/static/", STATIC, append_version=False)
     app.router.add_get("/ws", push.handler)
+    app.router.add_get("/package/evohome_planner.yaml", package)
     app.router.add_get("/api/state", api_state)
     app.router.add_post("/api/settings", api_settings)
     app.router.add_get("/api/schedules", api_schedules)
@@ -595,7 +620,7 @@ def create_app(
     app.router.add_get("/api/backups", api_backups)
     app.router.add_get("/api/backups/{name}", api_backup)
     app.router.add_post("/api/backups/{name}/restore", api_restore)
-    # API for Home Assistant scripts (see examples/packages/evohome_planner.yaml)
+    # API for Home Assistant scripts (see package/evohome_planner.yaml)
     app.router.add_get("/api/zones", api_zones)
     app.router.add_get("/api/schedule/{zone}", api_zone_schedule)
     app.router.add_post("/api/schedule/propose", api_schedule_propose)

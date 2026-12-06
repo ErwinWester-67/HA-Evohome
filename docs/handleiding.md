@@ -255,7 +255,10 @@ Daarvoor is er een kant-en-klaar **package**: één bestand met alles erin.
 
 ### Installeren
 
-1. Download [`examples/packages/evohome_planner.yaml`](../examples/packages/evohome_planner.yaml).
+De stappen staan ook in de app, bij **Instellingen → Scripts**.
+
+1. Klik in de app bij **Instellingen → Scripts** op **Package downloaden**. Het
+   adres van de app staat er al in.
 2. Zet het in de map `packages` naast `configuration.yaml` (maak die map aan als
    hij nog niet bestaat), bijvoorbeeld met de app **Studio Code Server**.
 3. Voeg eenmalig toe aan `configuration.yaml` (staat er al een regel
@@ -269,11 +272,10 @@ Daarvoor is er een kant-en-klaar **package**: één bestand met alles erin.
 4. Ga naar **Developer tools → YAML**, klik **Check configuration** en daarna
    **Restart**.
 
-> **Via GitHub geïnstalleerd?** Het package gebruikt het adres
-> `local-evohome-planner`. Dat klopt voor een app die je zelf in de map
-> `/addons` hebt gezet. Bij installatie via GitHub begint het adres met een
-> code, bijvoorbeeld `a1b2c3d4-evohome-planner`. Vervang dan in het bestand
-> elke `local-evohome-planner` door dat adres.
+> **Package ergens anders vandaan?** Het bestand staat ook op
+> [GitHub](../evohome_planner/planner/package/evohome_planner.yaml), met het
+> adres `http://local-evohome-planner:8099`. Vervang dat dan door het adres dat
+> de app toont bij **Instellingen → Scripts** en herstart Home Assistant.
 
 ### De scripts
 

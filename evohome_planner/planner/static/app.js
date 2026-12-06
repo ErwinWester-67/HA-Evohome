@@ -285,6 +285,25 @@ function renderSettings() {
     <p>${esc(t("conn.ha"))}: ${ha.connected ? `<span class="ok">${esc(t("conn.connected"))}</span> ${esc(t("conn.version", { version: ha.version }))}` : `<span class="bad">${esc(t("conn.not_connected"))}</span> ${esc(ha.error || "")}`}</p>
     <p>${esc(t("conn.honeywell"))}: ${!evo.configured ? `<span class="warn">${esc(t("conn.no_account"))}</span> ${t("conn.no_account_text")}`
       : evo.error ? `<span class="bad">${esc(evo.error)}</span>` : `<span class="ok">${esc(t("conn.ok"))}</span>`}</p>`;
+  $("api-address-box").innerHTML = `
+    <div class="row wrap"><span class="note">${esc(t("scripts.address"))}</span>
+      <code id="api-address" class="address">${esc(app.state.api_address)}</code>
+      <button class="small secondary" data-action="copy-address">${esc(t("conn.copy"))}</button></div>
+    <p class="note">${t("scripts.address_note")}</p>`;
+}
+
+async function copyAddress() {
+  const text = app.state.api_address;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(t("conn.copied"));
+  } catch {
+    // No clipboard access (e.g. inside the Home Assistant frame): select it instead.
+    const range = document.createRange();
+    range.selectNodeContents($("api-address"));
+    const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    toast(t("conn.copy_manual"));
+  }
 }
 
 async function saveSetting(body) {
@@ -296,6 +315,7 @@ document.addEventListener("click", (event) => {
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (action === "dry-off") saveSetting({ dry_run: false });
   if (action === "dry-on") saveSetting({ dry_run: true });
+  if (action === "copy-address") copyAddress();
 });
 $("default-minutes").addEventListener("change", (e) => saveSetting({ default_minutes: Number(e.target.value) }));
 $("zone-settings").addEventListener("change", (e) => {

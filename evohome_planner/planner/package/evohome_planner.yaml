@@ -1,7 +1,8 @@
 # Evohome Planner – Home Assistant package
 #
 # Everything Home Assistant needs to use the app's API, in one file:
-# REST commands and scripts. Install:
+# REST commands and scripts. Download it from the app (Settings → Scripts):
+# then the app's own address is already filled in. Install:
 #
 #   1. Copy this file to /config/packages/evohome_planner.yaml
 #      (in Studio Code Server: the folder "packages" next to configuration.yaml;
@@ -13,9 +14,9 @@
 #
 #   3. Developer tools → YAML → Check configuration, then restart Home Assistant.
 #
-# Installed the app from GitHub (not as a local app in /addons)? Then its
-# address starts with a code instead of "local", for example
-# "a1b2c3d4-evohome-planner". Replace every "local-evohome-planner" below.
+# Took this file from GitHub instead of downloading it from the app? Then
+# replace every "http://local-evohome-planner:8099" below with the address the
+# app shows under Settings → Scripts.
 #
 # Only Home Assistant itself can call the app (not other devices on your
 # network). Every answer has a "message": a short text for a notification.

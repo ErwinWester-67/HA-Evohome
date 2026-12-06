@@ -141,6 +141,12 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .zone-table td { padding: 3px 12px 3px 0; border: 0; vertical-align: middle; }
 .zone-table select { padding: 4px 8px; }
 
+a.button { display: inline-block; text-decoration: none; padding: 8px 14px; border-radius: 8px;
+           background: var(--accent); color: var(--accent-text); font: inherit; }
+.note ol { margin: 6px 0; padding-left: 22px; }
+.note li { margin: 3px 0; }
+code.address { user-select: all; padding: 4px 8px; border-radius: 6px; background: var(--chip); }
+
 /* help text */
 details.help { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; font-size: .92rem; }
 details.help summary { cursor: pointer; font-weight: 600; color: var(--accent); }

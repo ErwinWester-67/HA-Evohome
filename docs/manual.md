@@ -241,7 +241,10 @@ ready-made **package** for this: one file with everything in it.
 
 ### Installing
 
-1. Download [`examples/packages/evohome_planner.yaml`](../examples/packages/evohome_planner.yaml).
+The steps are also in the app, under **Settings → Scripts**.
+
+1. In the app, under **Settings → Scripts**, click **Download package**. The
+   address of the app is already in it.
 2. Put it in the folder `packages` next to `configuration.yaml` (create that
    folder if it does not exist yet), for example with the **Studio Code Server**
    app.
@@ -256,11 +259,11 @@ ready-made **package** for this: one file with everything in it.
 4. Go to **Developer tools → YAML**, click **Check configuration** and then
    **Restart**.
 
-> **Installed from GitHub?** The package uses the address
-> `local-evohome-planner`. That is right for an app you put in the `/addons`
-> folder yourself. When installed from GitHub the address starts with a code,
-> for example `a1b2c3d4-evohome-planner`. Then replace every
-> `local-evohome-planner` in the file with that address.
+> **Package from somewhere else?** The file is also on
+> [GitHub](../evohome_planner/planner/package/evohome_planner.yaml), with the
+> address `http://local-evohome-planner:8099`. Then replace that with the
+> address the app shows under **Settings → Scripts** and restart Home
+> Assistant.
 
 ### The scripts
 

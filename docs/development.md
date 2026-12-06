@@ -10,8 +10,9 @@ the [manual](manual.md).
 - `tests/` – unit tests: `python -m unittest discover -s tests -v`
   (the tests for `planner/ha.py` need `aiohttp` and are skipped without it)
 - `tools/` – stand-alone scripts to check an account and the data format
-- `examples/packages/evohome_planner.yaml` – Home Assistant package (REST
-  commands and scripts) that uses the API
+- `evohome_planner/planner/package/evohome_planner.yaml` – Home Assistant
+  package (REST commands and scripts) that uses the API. The app serves it at
+  `package/evohome_planner.yaml` with its own address filled in
 - `assets/icon.svg` – source of the icon and logo
 - `docs/` – manual (Dutch and English) and these notes
 
@@ -40,7 +41,10 @@ and add a block to `planner/messages.py`.
 
 Only Home Assistant itself can call the API, at
 `http://local-evohome-planner:8099` (for an app installed from a repository the
-host name starts with the repository code instead of `local`). The API is in
+host name starts with the repository code instead of `local`). The app shows
+its own address under Settings → Scripts (`api_address` in `/api/state`,
+from the container's host name) and fills it in when the package is
+downloaded. The API is in
 English. Every answer has a `message`, a short text for a notification or for
 Assist.
 

@@ -29,8 +29,27 @@ changes fall back to the schedule after a set time.
   the schedule again. It takes a few minutes before the guard sees a change.
 - **Settings:** default duration, a duration per zone (or off), trial mode and
   language.
-- **Scripts:** a ready-made Home Assistant package lets you change schedules
-  and settings from scripts and automations. See chapter 10 of the manual.
+
+## Scripts (optional)
+
+Want to use the app from Home Assistant scripts and automations as well? This
+is a manual step, the app does not do it by itself:
+
+1. In the app, go to **Settings → Scripts** and click **Download package**
+   (the app's address is already filled in).
+2. Put the file in the folder `packages` next to `configuration.yaml` (create
+   the folder if needed), for example with the Studio Code Server app.
+3. Once, in `configuration.yaml`:
+
+   ```yaml
+   homeassistant:
+     packages: !include_dir_named packages
+   ```
+
+4. **Developer tools → YAML → Check configuration**, then **Restart**.
+
+The scripts then appear under **Settings → Automations & scenes → Scripts**.
+Examples are in chapter 10 of the manual.
 
 ## Options
 
