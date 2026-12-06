@@ -108,7 +108,9 @@ class Evohome:
         self.backup_dir = data_dir / "backups"
         self.children: dict[str, Child] = {}
         self.location: dict[str, str] = {}
-        self.error: str | None = None if self.configured else "Geen e-mailadres en wachtwoord in de app-opties."
+        self.error: str | None = None if self.configured else (
+            "Geen e-mailadres en wachtwoord in de app-opties (Configuration; eerst \"Show unused optional configuration options\" aanzetten)."
+        )
         self.blocked_until: datetime | None = None
         self._backoff = BACKOFF_START
         self._lock = asyncio.Lock()  # one request sequence at a time

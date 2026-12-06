@@ -17,7 +17,7 @@ from .push import Push
 from .store import Store
 from .web import PORT, create_app
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 
 async def main() -> None:
@@ -28,6 +28,12 @@ async def main() -> None:
     )
     log = logging.getLogger("planner")
     log.info("Evohome Planner %s start (%r)", VERSION, options)
+    if not (options.username and options.password):
+        log.warning(
+            "Geen Honeywell-account: alleen het terugvallen werkt. Voor schema's: "
+            "Configuration, 'Show unused optional configuration options' aanzetten, "
+            "e-mailadres en wachtwoord invullen, Save, app herstarten."
+        )
 
     async with aiohttp.ClientSession() as session:
         store = Store(options_module.data_dir() / "state.json", options.default_duration_minutes)

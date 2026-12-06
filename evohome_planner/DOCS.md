@@ -2,9 +2,12 @@
 
 ## Setup
 
-Fill in the email address and password of your Total Connect Comfort account
-(the same as for the evohome app) under **Configuration**, click **Save**, then
-restart the app.
+To read and change schedules, the app needs your Total Connect Comfort account
+(the same email address and password as for the evohome app).
+
+> **The fields are hidden until filled in.** Go to **Configuration**, turn on
+> **Show unused optional configuration options** at the bottom, fill in
+> **Email address** and **Password**, click **Save**, then restart the app.
 
 - **With** an account: everything works (schedules, backups, override guard).
 - **Without** (fields left empty): only the override guard works, because it

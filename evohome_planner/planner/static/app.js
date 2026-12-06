@@ -204,7 +204,8 @@ function renderSettings() {
   const ha = app.state.ha, evo = app.state.evohome;
   $("connections").innerHTML = `
     <p>Home Assistant: ${ha.connected ? `<span class="ok">verbonden</span> (versie ${esc(ha.version)})` : `<span class="bad">niet verbonden</span> ${esc(ha.error || "")}`}</p>
-    <p>Honeywell (schema's): ${!evo.configured ? `<span class="warn">geen account</span> – vul e-mailadres en wachtwoord in bij <b>Configuration</b> van de app en herstart de app.`
+    <p>Honeywell (schema's): ${!evo.configured ? `<span class="warn">geen account</span> – alleen het terugvallen werkt. Voor schema's: vul e-mailadres en wachtwoord in bij <b>Configuration</b> van de app (die velden zijn verborgen: zet eerst
+      <b>Show unused optional configuration options</b> aan), klik Save en herstart de app.`
       : evo.error ? `<span class="bad">${esc(evo.error)}</span>` : `<span class="ok">in orde</span>`}</p>`;
 }
 
@@ -249,7 +250,8 @@ function renderEditor() {
   if (!data) return;
   if (!data.configured) {
     msg.innerHTML = `<div class="banner">Om schema's te lezen en te wijzigen heeft de app je Honeywell-account nodig.
-      Vul e-mailadres en wachtwoord in bij <b>Configuration</b> van de app en herstart de app.</div>`;
+Vul e-mailadres en wachtwoord in bij <b>Configuration</b> van de app (die velden zijn verborgen: zet eerst
+      <b>Show unused optional configuration options</b> aan), klik Save en herstart de app.</div>`;
   } else if (data.error) {
     msg.innerHTML = `<div class="banner">${esc(data.error)}</div>`;
   } else msg.innerHTML = "";

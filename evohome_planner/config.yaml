@@ -1,9 +1,11 @@
 name: Evohome Planner
-version: "0.3.0"
+version: "0.3.1"
 slug: evohome_planner
 description: >-
   Weekschema's van evohome bewerken en handmatige wijzigingen na een
-  instelbare tijd laten terugvallen naar het schema.
+  instelbare tijd laten terugvallen naar het schema. Voor weekschema's:
+  vul onder Configuration je e-mailadres en wachtwoord in (eerst "Show unused
+  optional configuration options" aanzetten).
 url: https://github.com/OWNER/HA-Evohome
 arch:
   - aarch64
@@ -17,15 +19,14 @@ ingress_port: 8099
 panel_icon: mdi:radiator
 panel_title: Evohome
 homeassistant_api: true
-# username/password are optional (empty = schedules unavailable) but listed
-# here with an empty value, so Home Assistant always shows the fields.
+# username/password are optional: without them only the override guard works.
+# Home Assistant hides empty optional fields ("Show unused optional
+# configuration options"); DOCS.md, the app page and the log say so.
 options:
-  username: ""
-  password: ""
   default_duration: 3h
   log_level: info
 schema:
-  username: str?
+  username: email?
   password: password?
   default_duration: list(30m|1h|2h|3h|4h)
   log_level: list(debug|info|warning|error)

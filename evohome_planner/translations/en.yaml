@@ -4,7 +4,8 @@ configuration:
     description: >-
       Email address of your Total Connect Comfort account (as in the evohome app).
       Needed to read and change weekly schedules and for backups. May be left
-      empty: then only the fall-back of manual changes works.
+      empty: then only the fall-back of manual changes works. While empty, this
+      field is hidden ("Show unused optional configuration options").
       After a change: Save and restart the app.
   password:
     name: Password

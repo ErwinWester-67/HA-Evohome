@@ -4,7 +4,8 @@ configuration:
     description: >-
       E-mailadres van je Total Connect Comfort-account (zoals in de evohome-app).
       Nodig voor het lezen en wijzigen van weekschema's en voor back-ups. Leeg laten
-      mag: dan werkt alleen het terugvallen van handmatige wijzigingen.
+      mag: dan werkt alleen het terugvallen van handmatige wijzigingen. Leeg is dit
+      veld verborgen ("Show unused optional configuration options").
       Na wijzigen: Save en de app herstarten.
   password:
     name: Wachtwoord

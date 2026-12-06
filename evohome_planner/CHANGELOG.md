@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- Email address is an email field again. Empty account fields are hidden by
+  Home Assistant; the app description, the field help, DOCS, the app page and
+  the log explain how to show and fill them in.
+
 ## 0.3.0
 
 - Schedule editor: week grid per zone; drag switchpoints (10-minute steps) or
