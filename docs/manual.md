@@ -264,7 +264,7 @@ The steps are also in the app, under **Settings → Scripts**.
      packages: !include_dir_named packages
    ```
 
-4. Go to **Developer tools → YAML**, click **Check configuration** and then
+4. Go to **Tools → YAML**, click **Check configuration** and then
    **Restart**.
 
 > **Package from somewhere else?** The file is also on
@@ -275,7 +275,7 @@ The steps are also in the app, under **Settings → Scripts**.
 
 ### The scripts
 
-They are under **Developer tools → Actions** and under **Settings → Automations &
+They are under **Tools → Actions** and under **Settings → Automations &
 scenes → Scripts**. Just like in the app, a schedule change takes two steps:
 first a proposal, only then apply.
 
@@ -328,7 +328,7 @@ With `duration: "default"` the zone goes back to the default duration.
 
 The app creates a sensor in Home Assistant for every zone by itself, for
 example `sensor.evohome_planner_kitchen` for `climate.kitchen`. There is nothing
-to install. You find them under **Developer tools → States**.
+to install. You find them under **Tools → States**.
 
 - The value is `on` when the guard watches the zone, and `off` when it does not.
 - The extra data includes:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1
+
+- Texts and documentation use Home Assistant's current menu name **Tools**
+  (formerly Developer tools).
+- README: link to the Evohome Zone Card.
+
 ## 0.6.0
 
 - New: a sensor in Home Assistant for every zone

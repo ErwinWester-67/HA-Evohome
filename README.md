@@ -12,6 +12,8 @@ A Home Assistant app for Honeywell evohome heating:
   evening.
 - **Scripts** – change schedules and settings from Home Assistant scripts and
   automations.
+- **Sensors for dashboards** – per zone: whether the guard is active, until
+  when a manual temperature lasts, and today's schedule.
 
 The page follows your Home Assistant theme and is available in English and
 Dutch.
@@ -47,6 +49,12 @@ built-in evohome integration.
 
 Or by hand: **Settings → Apps → Install app → ⋮ → Repositories**, add
 `https://github.com/ErwinWester-67/HA-Evohome`, then install **Evohome Planner**.
+
+## Dashboard card
+
+[Evohome Zone Card](https://github.com/ErwinWester-67/evohome-cards) shows each
+zone as a coloured tile with the next schedule change. It works on its own;
+with this app it also shows the guard and a bar with today's schedule.
 
 ## Documentation
 

@@ -46,7 +46,7 @@ is a manual step, the app does not do it by itself:
      packages: !include_dir_named packages
    ```
 
-4. **Developer tools → YAML → Check configuration**, then **Restart**.
+4. **Tools → YAML → Check configuration**, then **Restart**.
 
 The scripts then appear under **Settings → Automations & scenes → Scripts**.
 Examples are in chapter 10 of the manual.

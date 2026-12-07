@@ -277,7 +277,7 @@ De stappen staan ook in de app, bij **Instellingen → Scripts**.
      packages: !include_dir_named packages
    ```
 
-4. Ga naar **Developer tools → YAML**, klik **Check configuration** en daarna
+4. Ga naar **Tools → YAML**, klik **Check configuration** en daarna
    **Restart**.
 
 > **Package ergens anders vandaan?** Het bestand staat ook op
@@ -287,7 +287,7 @@ De stappen staan ook in de app, bij **Instellingen → Scripts**.
 
 ### De scripts
 
-Ze staan bij **Developer tools → Actions** en bij **Settings → Automations &
+Ze staan bij **Tools → Actions** en bij **Settings → Automations &
 scenes → Scripts**. Net als in de app gaat een schemawijziging in twee stappen:
 eerst een voorstel, daarna pas toepassen.
 
@@ -341,7 +341,7 @@ Met `duration: "default"` gaat de zone weer terug naar de standaardduur.
 
 De app zet per zone vanzelf een sensor in Home Assistant, bijvoorbeeld
 `sensor.evohome_planner_keuken` bij `climate.keuken`. Hiervoor hoef je niets
-te installeren. Je vindt ze onder **Developer tools → States**.
+te installeren. Je vindt ze onder **Tools → States**.
 
 - De waarde is `on` als de bewaker de zone bewaakt, en `off` als dat niet zo is.
 - Bij de extra gegevens staat onder meer:

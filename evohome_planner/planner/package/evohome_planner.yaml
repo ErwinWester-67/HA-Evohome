@@ -12,7 +12,7 @@
 #        homeassistant:
 #          packages: !include_dir_named packages
 #
-#   3. Developer tools → YAML → Check configuration, then restart Home Assistant.
+#   3. Tools → YAML → Check configuration, then restart Home Assistant.
 #
 # Took this file from GitHub instead of downloading it from the app? Then
 # replace every "http://local-evohome-planner:8099" below with the address the
@@ -27,7 +27,7 @@
 # A proposal is valid for 30 minutes.
 
 # The REST commands are building blocks for the scripts below. Use the scripts
-# (Developer tools → Actions → "Evohome Planner: ..."); called on their own
+# (Tools → Actions → "Evohome Planner: ..."); called on their own
 # without data, a REST command only gets an error back from the app.
 rest_command:
   # Zones with their state and guard setting.
