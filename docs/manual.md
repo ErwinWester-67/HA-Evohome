@@ -102,7 +102,10 @@ The **Overview** tab shows:
   follows the schedule. For a temporary change you see until when.
 - **Activity**: what the guard did or (in trial mode) would do, with the time.
   For example: *"Bedroom: manual change to 21 °C; override of 2 hours
-  set"* and later *"Bedroom: follows the schedule again"*.
+  set"* and later *"Bedroom: follows the schedule again"*. Every applied
+  schedule change is listed too, with the days and the backup made just
+  before. The last 100 lines are kept, also after a restart or update of the
+  app.
 
 At the top right, **live** means the page is connected. **Refresh** fetches
 everything again at once.
@@ -274,9 +277,11 @@ The steps are also in the app, under **Settings → Scripts**.
 > Assistant.
 
 > **Dashboard cards.** The weekly schedule and log cards from
-> [evohome-cards](https://github.com/ErwinWester-67/evohome-cards) (0.4.0 and
-> newer) use this package. Got the package from an older version? Download it
-> again (from app 0.7.0) and restart Home Assistant.
+> [evohome-cards](https://github.com/ErwinWester-67/evohome-cards) use this
+> package. For evohome-cards 0.5.0 (with the day editor) download the package
+> again from app 0.8.0 and restart Home Assistant. Cards not showing after an
+> update? See "Cards do not appear" in the evohome-cards README; usually it is
+> the cache of the browser or the app.
 
 ### The scripts
 

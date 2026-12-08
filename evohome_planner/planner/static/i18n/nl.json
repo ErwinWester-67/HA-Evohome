@@ -42,7 +42,7 @@
   "overview.delay": "Een wijziging aan een knop of in de evohome-app is hier pas na enkele minuten (tot ongeveer 6) te zien: Home Assistant haalt de stand eens per 5 minuten op bij Honeywell.",
   "overview.activity": "Activiteit",
   "overview.no_zones": "Nog geen evohome-zones ontvangen van Home Assistant.",
-  "overview.no_activity": "Nog niets gebeurd sinds de start.",
+  "overview.no_activity": "Nog niets gebeurd.",
   "overview.target": "doel {temp}",
   "mode.FollowSchedule": "volgt schema",
   "mode.TemporaryOverride": "tijdelijk aangepast",

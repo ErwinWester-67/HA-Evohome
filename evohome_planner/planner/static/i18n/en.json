@@ -42,7 +42,7 @@
   "overview.delay": "A change at a valve or in the evohome app shows here only after a few minutes (up to about 6): Home Assistant fetches the state from Honeywell every 5 minutes.",
   "overview.activity": "Activity",
   "overview.no_zones": "No evohome zones received from Home Assistant yet.",
-  "overview.no_activity": "Nothing has happened since the start.",
+  "overview.no_activity": "Nothing has happened yet.",
   "overview.target": "target {temp}",
   "mode.FollowSchedule": "follows schedule",
   "mode.TemporaryOverride": "temporarily changed",

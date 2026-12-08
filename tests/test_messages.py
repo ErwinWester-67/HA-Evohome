@@ -39,6 +39,14 @@ class MessagesTest(unittest.TestCase):
         self.assertEqual(msg("no_such_key").text("nl"), "no_such_key")
         self.assertEqual(str(msg("note_off")), "not guarded")
 
+    def test_days_and_json(self):
+        from planner.messages import msg_from_json, msg_to_json
+        m = msg("act_schedule_changed", days="tuesday,wednesday", backup="20261208-184012.json")
+        self.assertEqual(m.text("nl"), "weekschema gewijzigd (dinsdag, woensdag); back-up 20261208-184012.json")
+        self.assertEqual(m.text("en"), "weekly schedule changed (Tuesday, Wednesday); backup 20261208-184012.json")
+        nested = msg("act_schedule_not_written", error=msg("write_failed", zone="Kitchen", error=msg("timeout")))
+        self.assertEqual(msg_from_json(msg_to_json(nested)), nested)
+
     def test_languages_have_the_same_keys(self):
         keys = set(messages.MESSAGES["en"])
         for language, texts in messages.MESSAGES.items():

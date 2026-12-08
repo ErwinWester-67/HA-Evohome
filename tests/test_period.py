@@ -9,7 +9,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "evohome_planner"))
 
 from planner import period  # noqa: E402
-from planner.period import PeriodError, apply_period, parse_days, parse_time  # noqa: E402
+from planner.period import PeriodError, apply_period, parse_days, parse_points, parse_time, set_points  # noqa: E402
 from planner.schedule import DAYS, validate  # noqa: E402
 
 
@@ -84,6 +84,37 @@ class ApplyTest(unittest.TestCase):
         before = {d: [dict(p) for p in WEEK[d]] for d in DAYS}
         apply_period(WEEK, list(DAYS), parse_time("13"), parse_time("15"), 18)
         self.assertEqual(WEEK, before)
+
+
+class SetPointsTest(unittest.TestCase):
+    def test_days_get_exactly_these_points(self):
+        points = parse_points([{"time": "22:00", "temperature": 15}, {"time": "6:30", "temperature": "21"}])
+        self.assertEqual(points, day(("06:30", 21.0), ("22:00", 15.0)))
+        new = set_points(WEEK, ["tuesday", "wednesday"], points)
+        self.assertEqual(new["tuesday"], points)
+        self.assertEqual(new["wednesday"], points)
+        self.assertEqual(new["monday"], WEEK["monday"])
+        validate(new, dhw=False)
+
+    def test_removing_points(self):
+        busy = dict(WEEK, tuesday=day(("06:30", 20.0), ("07:00", 18.0), ("09:00", 20.0), ("22:00", 15.0)))
+        new = set_points(busy, ["tuesday"], parse_points([{"time": "06:30", "temperature": 20},
+                                                         {"time": "22:00", "temperature": 15}]))
+        self.assertEqual(new["tuesday"], WEEK["tuesday"])
+
+    def test_next_morning_kept_when_last_point_changes(self):
+        new = set_points(WEEK, ["friday"], parse_points([{"time": "06:30", "temperature": 20}]))
+        # Friday now ends at 20°; Saturday 00:00-06:30 was 15° and stays 15°.
+        self.assertEqual(new["saturday"], day(("00:00", 15.0), ("06:30", 20.0), ("22:00", 15.0)))
+        # A chosen day is not given an extra point: it gets exactly the points.
+        new = set_points(WEEK, ["friday", "saturday"], parse_points([{"time": "06:30", "temperature": 20}]))
+        self.assertEqual(new["saturday"], day(("06:30", 20.0)))
+
+    def test_bad_points(self):
+        for bad in (None, [], "06:00 20", [{"time": "06:05", "temperature": 20}],
+                    [{"time": "24:00", "temperature": 20}], [{"time": "06:00", "temperature": "warm"}], ["x"]):
+            with self.assertRaises(PeriodError, msg=repr(bad)):
+                parse_points(bad)
 
 
 if __name__ == "__main__":

@@ -22,9 +22,9 @@ from . import backups
 from .evohome import Evohome, EvohomeUnavailable
 from .guard import Action, Guard
 from .ha import HomeAssistant
-from .messages import Msg, day_name, describe_points, msg, pick
+from .messages import Msg, day_name, describe_points, msg, msg_to_json, pick
 from .options import DURATIONS
-from .period import PeriodError, apply_period, parse_days, parse_time
+from .period import PeriodError, apply_period, parse_days, parse_points, parse_time, set_points
 from .proposals import Change, Proposals
 from .push import Push
 from .schedule import ScheduleError, validate
@@ -296,6 +296,27 @@ async def api_propose(request: web.Request) -> web.Response:
     return web.json_response(proposal.as_dict(lang(request)))
 
 
+async def _write(request: web.Request, proposal) -> tuple[Path, list[Msg]]:
+    """Write a proposal and note every zone in the log (both APIs use this)."""
+    evohome = request.app[EVOHOME_KEY]
+    guard = request.app[GUARD_KEY]
+    try:
+        path, problems = await evohome.write([(c.zone_id, c.before, c.after) for c in proposal.changes])
+    except EvohomeUnavailable as err:
+        for change in proposal.changes:
+            guard.note(change.name, msg("act_schedule_not_written", error=err.msg), "warning")
+        raise
+    for change in proposal.changes:
+        child = evohome.children.get(change.zone_id)
+        if child is not None and child.schedule == change.after:
+            guard.note(change.name, msg("act_schedule_changed", days=",".join(change.days), backup=path.name))
+        else:
+            mine = [p for p in problems if p.params.get("zone") in (change.name, child.name if child else None)]
+            error = mine[0] if mine else msg("readback_differs", zone=change.name)
+            guard.note(change.name, msg("act_schedule_not_written", error=error), "warning")
+    return path, problems
+
+
 async def api_apply(request: web.Request) -> web.Response:
     proposals = request.app[PROPOSALS_KEY]
     proposal = proposals.get(request.match_info["proposal_id"])
@@ -305,9 +326,7 @@ async def api_apply(request: web.Request) -> web.Response:
     if not proposal.changes:
         return web.json_response({"ok": True, "backup": None, "problems": []})
     try:
-        path, problems = await request.app[EVOHOME_KEY].write(
-            [(c.zone_id, c.before, c.after) for c in proposal.changes]
-        )
+        path, problems = await _write(request, proposal)
     except EvohomeUnavailable as err:
         return bad(request, msg("nothing_written", error=err.msg), 503)
     _LOGGER.info("Voorstel %s toegepast (%s zones)", proposal.id, len(proposal.changes))
@@ -472,19 +491,6 @@ async def api_zones(request: web.Request) -> web.Response:
     return web.json_response({"zones": zones, "message": names})
 
 
-def msg_json(message: Msg) -> dict:
-    """A message as data, so a client (the dashboard cards) can translate it
-    itself: {"key": ..., "params": {...}}; a value may again be such a dict."""
-    params = {}
-    for name, value in message.params.items():
-        if isinstance(value, Msg):
-            value = msg_json(value)
-        elif not isinstance(value, (str, int, float, bool, type(None))):
-            value = str(value)
-        params[name] = value
-    return {"key": message.key, "params": params}
-
-
 @_api
 async def api_activity(request: web.Request) -> web.Response:
     """What the guard did, newest first (at most 50). English "text", plus
@@ -494,7 +500,7 @@ async def api_activity(request: web.Request) -> web.Response:
     for a in list(request.app[GUARD_KEY].activity)[:50]:
         items.append({
             "time": ha.local(a.time).isoformat(timespec="seconds"),
-            "zone": a.zone, "level": a.level, "text": a.text.text("en"), **msg_json(a.text),
+            "zone": a.zone, "level": a.level, "text": a.text.text("en"), **msg_to_json(a.text),
         })
     lines = [f"{i['time'][11:16]} {i['zone']}: {i['text']}" for i in items[:10]]
     return web.json_response({"activity": items, "message": "\n".join(lines) or "No activity."})
@@ -517,7 +523,9 @@ async def api_zone_schedule(request: web.Request) -> web.Response:
 
 @_api
 async def api_schedule_propose(request: web.Request) -> web.Response:
-    """{"zone", "days", "from", "to", "temperature"}."""
+    """{"zone", "days", "from", "to", "temperature"}: a period on those days.
+    Or {"zone", "days", "points": [{"time", "temperature"}, ...]}: exactly
+    these switchpoints on those days (the day editor of the dashboard card)."""
     body = await _body(request)
     zone_id = _find_zone(request, _field(body, "zone"))
     child = request.app[EVOHOME_KEY].child(zone_id)
@@ -526,13 +534,16 @@ async def api_schedule_propose(request: web.Request) -> web.Response:
     if child.schedule is None:
         raise _ApiError(msg("not_fetched"), 503)
     days = parse_days(_field(body, "days"))
-    start = parse_time(_field(body, "from"))
-    end = parse_time(_field(body, "to"))
-    try:
-        temperature = float(_field(body, "temperature"))
-    except (TypeError, ValueError):
-        raise _ApiError(msg("invalid_input_detail", detail="temperature")) from None
-    new = apply_period(child.schedule, days, start, end, temperature)
+    if body.get("points") not in (None, "", []):
+        new = set_points(child.schedule, days, parse_points(body["points"]))
+    else:
+        start = parse_time(_field(body, "from"))
+        end = parse_time(_field(body, "to"))
+        try:
+            temperature = float(_field(body, "temperature"))
+        except (TypeError, ValueError):
+            raise _ApiError(msg("invalid_input_detail", detail="temperature")) from None
+        new = apply_period(child.schedule, days, start, end, temperature)
     change = _make_change(request, zone_id, new)
     proposal = request.app[PROPOSALS_KEY].add([change], source="api")
     language = lang(request)
@@ -554,9 +565,7 @@ async def api_schedule_apply(request: web.Request) -> web.Response:
         return web.json_response({"ok": True, "backup": None, "problems": [],
                                   "message": msg("no_changes").text(language)})
     try:
-        path, problems = await request.app[EVOHOME_KEY].write(
-            [(c.zone_id, c.before, c.after) for c in proposal.changes]
-        )
+        path, problems = await _write(request, proposal)
     except EvohomeUnavailable as err:
         raise _ApiError(msg("nothing_written", error=err.msg), 503) from err
     _LOGGER.info("Voorstel %s toegepast via de API", proposal.id)

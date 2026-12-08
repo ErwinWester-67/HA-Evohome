@@ -18,7 +18,7 @@ from .sensors import Sensors
 from .store import Store
 from .web import PORT, create_app
 
-VERSION = "0.7.1"
+VERSION = "0.8.0"
 
 
 async def main() -> None:
@@ -40,7 +40,8 @@ async def main() -> None:
         store = Store(options_module.data_dir() / "state.json", options.default_duration_minutes)
         ha = HomeAssistant(session)
         push = Push()
-        guard = Guard(ha, store, on_change=lambda: push.notify("state"))
+        guard = Guard(ha, store, on_change=lambda: push.notify("state"),
+                      activity_path=options_module.data_dir() / "activity.json")
 
         async def schedules_changed() -> None:
             push.notify("schedules", "state")

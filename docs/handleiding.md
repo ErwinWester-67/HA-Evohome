@@ -106,7 +106,10 @@ Het tabblad **Overzicht** toont:
   schema volgt. Staat er een tijdelijke wijziging, dan zie je tot wanneer.
 - **Activiteit**: wat de bewaker heeft gedaan of (in de proefstand) zou doen,
   met tijd. Bijvoorbeeld: *"Slaapkamer: handmatige wijziging naar 21 °C; override
-  van 2 uur gezet"* en later *"Slaapkamer: volgt het schema weer"*.
+  van 2 uur gezet"* en later *"Slaapkamer: volgt het schema weer"*. Ook elke
+  toegepaste schemawijziging staat erbij, met de dagen en de back-up die vlak
+  ervoor is gemaakt. De laatste 100 regels blijven bewaard, ook na een herstart
+  of update van de app.
 
 Rechtsboven staat **live** als de pagina verbonden is. Met **Verversen** haal je
 alles direct opnieuw op.
@@ -286,9 +289,11 @@ De stappen staan ook in de app, bij **Instellingen → Scripts**.
 > de app toont bij **Instellingen → Scripts** en herstart Home Assistant.
 
 > **Dashboardcards.** De kaarten voor weekschema en logboek uit
-> [evohome-cards](https://github.com/ErwinWester-67/evohome-cards) (0.4.0 en
-> nieuwer) gebruiken dit package. Heb je het package al van een oudere versie?
-> Download het dan opnieuw (vanaf app 0.7.0) en herstart Home Assistant.
+> [evohome-cards](https://github.com/ErwinWester-67/evohome-cards) gebruiken
+> dit package. Voor evohome-cards 0.5.0 (met de dag-editor) download je het
+> package opnieuw vanaf app 0.8.0 en herstart je Home Assistant. Verschijnen de
+> kaarten niet na een update? Zie "Kaarten verschijnen niet" in de README van
+> evohome-cards; meestal is het de cache van de browser of de app.
 
 ### De scripts
 

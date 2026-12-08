@@ -55,6 +55,9 @@ rest_command:
   #                "monday-wednesday", "fri" (any case)
   #   start / end: "07:00", "22:30"; end may be "24:00" (no periods over midnight)
   #   temperature: 5 to 35, steps of 0.5
+  # Or, instead of start/end/temperature, points: a list such as
+  #   [{"time": "06:30", "temperature": 21}, {"time": "22:00", "temperature": 17}]
+  # which the chosen days get exactly (used by the dashboard card).
   evohome_planner_propose:
     url: "http://local-evohome-planner:8099/api/schedule/propose"
     method: post
@@ -65,7 +68,8 @@ rest_command:
        "days": {{ days | default('') | string | tojson }},
        "from": {{ start | default('') | string | tojson }},
        "to": {{ end | default('') | string | tojson }},
-       "temperature": {{ temperature | default('') | string | tojson }}}
+       "temperature": {{ temperature | default('') | string | tojson }},
+       "points": {{ points | default([]) | tojson }}}
 
   # Apply a proposal (id from the answer of propose).
   evohome_planner_apply:

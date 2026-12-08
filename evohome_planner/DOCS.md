@@ -52,8 +52,10 @@ The scripts then appear under **Settings → Automations & scenes → Scripts**.
 Examples are in chapter 10 of the manual.
 
 The weekly schedule and log cards from
-[evohome-cards](https://github.com/ErwinWester-67/evohome-cards) 0.4.0 also
-need this package (downloaded from app 0.7.0 or newer).
+[evohome-cards](https://github.com/ErwinWester-67/evohome-cards) also need
+this package; for evohome-cards 0.5.0 download it from app 0.8.0 or newer.
+Cards not showing after an update? See "Cards do not appear" in the
+evohome-cards README (usually the browser or app cache).
 
 ## Sensors for dashboards
 

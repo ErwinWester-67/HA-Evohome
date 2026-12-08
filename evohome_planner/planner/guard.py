@@ -25,11 +25,14 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
+import json
 import logging
+import os
+from pathlib import Path
 from typing import Any
 
 from .ha import HaError, HomeAssistant, evohome_zone
-from .messages import Msg, msg
+from .messages import Msg, msg, msg_from_json, msg_to_json
 from .store import Store
 
 _LOGGER = logging.getLogger(__name__)
@@ -175,14 +178,60 @@ class Guard:
     _last_key: dict[str, tuple] = field(default_factory=dict)
     _lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     on_change: Callable[[], None] | None = None  # e.g. push to open pages
+    activity_path: Path | None = None  # e.g. /data/activity.json; None: memory only
+
+    def __post_init__(self) -> None:
+        self._load_activity()
 
     @staticmethod
     def now() -> datetime:
         return datetime.now(timezone.utc)
 
     def _log(self, zone: ZoneState, text: Msg, level: str = "info") -> None:
-        self.activity.appendleft(Activity(self.now(), zone.name, text, level))
-        getattr(_LOGGER, "warning" if level == "warning" else "info")("%s: %s", zone.name, text)
+        self._add(zone.name, text, level)
+
+    def note(self, zone: str, text: Msg, level: str = "info") -> None:
+        """Add a line from outside the guard (e.g. a schedule change)."""
+        self._add(zone, text, level)
+        self.changed()
+
+    def _add(self, zone: str, text: Msg, level: str) -> None:
+        self.activity.appendleft(Activity(self.now(), zone, text, level))
+        getattr(_LOGGER, "warning" if level == "warning" else "info")("%s: %s", zone, text)
+        self._save_activity()
+
+    # --- activity file: the log survives a restart of the app ---------
+
+    def _load_activity(self) -> None:
+        if self.activity_path is None:
+            return
+        try:
+            items = json.loads(self.activity_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError) as err:
+            _LOGGER.warning("activity.json onleesbaar, begin opnieuw: %s", err)
+            return
+        for item in reversed(items if isinstance(items, list) else []):
+            try:
+                self.activity.appendleft(Activity(
+                    datetime.fromisoformat(item["time"]), str(item["zone"]),
+                    msg_from_json(item), str(item.get("level", "info"))))
+            except (KeyError, TypeError, ValueError):
+                continue
+
+    def _save_activity(self) -> None:
+        if self.activity_path is None:
+            return
+        items = [{"time": a.time.isoformat(timespec="seconds"), "zone": a.zone, "level": a.level,
+                  **msg_to_json(a.text)} for a in self.activity]
+        try:
+            self.activity_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.activity_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+            os.replace(tmp, self.activity_path)
+        except OSError as err:
+            _LOGGER.warning("activity.json niet bewaard: %s", err)
 
     def _recent(self, zone_id: str, now: datetime) -> int:
         times = self._corrections.setdefault(zone_id, deque())

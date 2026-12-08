@@ -228,6 +228,50 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
         r = await self.client.post(f"/api/schedule/apply/{proposal['id']}")
         self.assertEqual(r.status, 404)
 
+    async def test_apply_is_logged(self):
+        r = await self.client.post("/api/schedule/propose", json={
+            "zone": "kitchen", "days": "mon,tue", "from": "13:00", "to": "15:00", "temperature": 18.5})
+        proposal = await r.json()
+        await self.client.post(f"/api/schedule/apply/{proposal['id']}")
+        body = await (await self.client.get("/api/activity")).json()
+        item = body["activity"][0]
+        self.assertEqual(item["zone"], "Kitchen")
+        self.assertEqual(item["key"], "act_schedule_changed")
+        self.assertEqual(item["params"]["days"], "monday,tuesday")
+        self.assertTrue(item["text"].startswith("weekly schedule changed (Monday, Tuesday); backup "))
+
+    async def test_api_propose_points(self):
+        r = await self.client.post("/api/schedule/propose", json={
+            "zone": "kitchen", "days": "tue,wed",
+            "points": [{"time": "06:30", "temperature": 21}, {"time": "22:00", "temperature": 17}]})
+        self.assertEqual(r.status, 200)
+        proposal = await r.json()
+        days = proposal["changes"][0]["days"]
+        # Thursday keeps its night (Wednesday now ends at 17° instead of 15°).
+        self.assertEqual(sorted(days), ["thursday", "tuesday", "wednesday"])
+        self.assertEqual(days["thursday"]["after"][0], {"time": "00:00", "temperature": 15.0})
+        self.assertEqual(days["tuesday"]["after"], [{"time": "06:30", "temperature": 21.0},
+                                                    {"time": "22:00", "temperature": 17.0}])
+        r = await self.client.post("/api/schedule/propose", json={
+            "zone": "kitchen", "days": "tue", "points": [{"time": "06:05", "temperature": 21}]})
+        self.assertEqual(r.status, 400)
+        self.assertIn("Invalid time", (await r.json())["error"])
+        r = await self.client.post("/api/schedule/propose", json={
+            "zone": "kitchen", "days": "tue", "points": "06:30 21"})
+        self.assertIn("Invalid switchpoints", (await r.json())["error"])
+
+    def test_activity_survives_a_restart(self):
+        path = self.data / "activity.json"
+        first = guard_mod.Guard(None, None, activity_path=path)
+        first.note("Kitchen", web_mod.msg("act_schedule_changed", days="monday", backup="b.json"))
+        first.note("Hall", web_mod.msg("act_schedule_not_written", error=web_mod.msg("timeout")), "warning")
+        second = guard_mod.Guard(None, None, activity_path=path)
+        self.assertEqual([a.zone for a in second.activity], ["Hall", "Kitchen"])
+        self.assertEqual(second.activity[0].level, "warning")
+        self.assertEqual(second.activity[0].text, first.activity[0].text)
+        path.write_text("not json", encoding="utf-8")
+        self.assertEqual(len(guard_mod.Guard(None, None, activity_path=path).activity), 0)
+
     async def test_api_propose_errors(self):
         cases = [
             ({"zone": "kitchen", "days": "mon", "from": "9", "to": "7", "temperature": 20}, "end time"),

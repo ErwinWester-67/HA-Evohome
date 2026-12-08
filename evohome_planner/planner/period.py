@@ -13,6 +13,9 @@ Rules:
   gets a switchpoint at 00:00 with its old temperature.
 - No switchpoint is added where the temperature would not change.
 - ``to`` must be after ``from`` (no periods over midnight).
+
+``set_points`` instead gives the chosen days exactly the given switchpoints
+(the day editor of the dashboard card); other days keep their early morning.
 The result is checked by schedule.validate (at most 6 switchpoints, steps).
 """
 
@@ -151,12 +154,48 @@ def apply_period(schedule: Schedule, days: list[str], start: int, end: int, temp
         kept.sort(key=lambda p: _minutes(p["time"]))
         result[day] = kept
 
-    # Keep the early morning of every day as it was, if the carry changed.
+    _keep_mornings(carry_before, result, ())
+    return result
+
+
+def _keep_mornings(carry_before: dict, result: Schedule, skip) -> None:
+    """Keep the early morning of every day (not in ``skip``) as it was, if
+    the carry from the previous day changed."""
     for day in DAYS:
+        if day in skip:
+            continue
         old, new = carry_before[day], _carry(result, day)
         points = result[day]
         if old is not None and new != old and not any(_minutes(p["time"]) == 0 for p in points):
             first = points[0]["temperature"] if points else None
             if first != old or _minutes(points[0]["time"]) > 0:
                 points.insert(0, {"time": "00:00", "temperature": old})
+
+
+def parse_points(items: Any) -> list[dict]:
+    """[{"time": "06:30", "temperature": 21}, ...] -> checked, sorted points."""
+    if not isinstance(items, list) or not items:
+        raise PeriodError("bad_points")
+    points = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise PeriodError("bad_points")
+        minute = parse_time(item.get("time"))
+        if minute >= 24 * 60:
+            raise PeriodError("bad_time", time=str(item.get("time")))
+        try:
+            temperature = float(item.get("temperature"))
+        except (TypeError, ValueError):
+            raise PeriodError("bad_points") from None
+        points.append({"time": _time(minute), "temperature": temperature})
+    return sorted(points, key=lambda p: p["time"])
+
+
+def set_points(schedule: Schedule, days: list[str], points: list[dict]) -> Schedule:
+    """A new schedule where the given days have exactly these switchpoints."""
+    result: Schedule = {day: [dict(p) for p in schedule[day]] for day in DAYS}
+    carry_before = {day: _carry(schedule, day) for day in DAYS}
+    for day in days:
+        result[day] = [dict(p) for p in points]
+    _keep_mornings(carry_before, result, days)
     return result

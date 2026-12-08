@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0
+
+- The activity log now also shows every applied schedule change (from the
+  page, a dashboard card, a script or a restored backup): zone, days and the
+  backup made just before. A change that could not be written shows as a
+  warning.
+- The activity log is kept in `/data/activity.json` (the last 100 lines), so
+  it survives a restart or update of the app.
+- `POST /api/schedule/propose` (and `rest_command.evohome_planner_propose`)
+  takes an optional `points` list instead of from/to/temperature: the chosen
+  days get exactly these switchpoints. Used by the day editor of
+  [evohome-cards](https://github.com/ErwinWester-67/evohome-cards) 0.5.0: download the package again (Settings → Scripts)
+  and restart Home Assistant.
+
 ## 0.7.1
 
 - Copying a zone to a zone that already has the same schedule now says so

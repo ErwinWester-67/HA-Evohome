@@ -73,9 +73,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "act_set_manual": "handmatige wijziging naar {temp} °C; override van {minutes} gezet",
         "act_set_permanent": "permanente wijziging naar {temp} °C; override van {minutes} gezet",
         "act_set_failed": "override zetten mislukt: {error}",
+        "act_schedule_changed": "weekschema gewijzigd ({days}); back-up {backup}",
+        "act_schedule_not_written": "weekschema niet gewijzigd: {error}",
         # API for scripts (and Assist)
         "bad_days": "Onbekende dagen: {days}. De API verwacht Engels: mon-fri, sat,sun, weekdays, weekend, all of een dagnaam (monday … sunday).",
         "bad_time": "Ongeldige tijd: {time}. Gebruik UU:MM, bijvoorbeeld 07:30 (stappen van 10 minuten, tot 24:00).",
+        "bad_points": "Ongeldige schakelpunten: geef een lijst met tijd (UU:MM) en temperatuur.",
         "period_order": "De eindtijd ({end}) moet na de begintijd ({start}) liggen; een periode over middernacht kan niet.",
         "zone_not_found": "Zone \"{zone}\" niet gevonden. Bekende zones: {zones}.",
         "missing_field": "Ontbreekt: {field}.",
@@ -138,8 +141,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "act_set_manual": "manual change to {temp} °C; override of {minutes} set",
         "act_set_permanent": "permanent change to {temp} °C; override of {minutes} set",
         "act_set_failed": "setting the override failed: {error}",
+        "act_schedule_changed": "weekly schedule changed ({days}); backup {backup}",
+        "act_schedule_not_written": "weekly schedule not changed: {error}",
         "bad_days": "Unknown days: {days}. Use mon-fri, sat,sun, weekdays, weekend, all or a day name (monday … sunday).",
         "bad_time": "Invalid time: {time}. Use HH:MM, for example 07:30 (steps of 10 minutes, up to 24:00).",
+        "bad_points": "Invalid switchpoints: give a list with time (HH:MM) and temperature.",
         "period_order": "The end time ({end}) must be after the start time ({start}); a period over midnight is not possible.",
         "zone_not_found": "Zone \"{zone}\" not found. Known zones: {zones}.",
         "missing_field": "Missing: {field}.",
@@ -207,6 +213,8 @@ class Msg:
                 value = value.text(lang)
             elif name == "day":
                 value = day_name(lang, value)
+            elif name == "days":  # "tuesday,wednesday"
+                value = ", ".join(day_name(lang, d) for d in str(value).split(",") if d)
             elif name == "minutes":
                 value = duration(lang, int(value))
             elif name in ("temp", "min", "max"):
@@ -226,6 +234,28 @@ class Msg:
 
 def msg(key: str, **params: Any) -> Msg:
     return Msg(key, params)
+
+
+def msg_to_json(message: Msg) -> dict[str, Any]:
+    """A message as data, {"key": ..., "params": {...}}; a value may again be
+    such a dict. For the activity file and for clients that translate."""
+    params = {}
+    for name, value in message.params.items():
+        if isinstance(value, Msg):
+            value = msg_to_json(value)
+        elif not isinstance(value, (str, int, float, bool, type(None))):
+            value = str(value)
+        params[name] = value
+    return {"key": message.key, "params": params}
+
+
+def msg_from_json(data: dict[str, Any]) -> Msg:
+    params = {}
+    for name, value in (data.get("params") or {}).items():
+        if isinstance(value, dict) and "key" in value:
+            value = msg_from_json(value)
+        params[name] = value
+    return Msg(str(data["key"]), params)
 
 
 def describe_points(lang: str, points: list[dict[str, Any]]) -> str:
