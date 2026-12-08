@@ -580,7 +580,6 @@ $("week").addEventListener("pointerup", endDrag);
 $("week").addEventListener("pointercancel", endDrag);
 
 $("reset-zone").addEventListener("click", () => {
-  if (!app.drafts[app.zone]) return toast(t("schedule.no_zone_changes"));
   delete app.drafts[app.zone];
   renderEditor();
 });
@@ -621,6 +620,16 @@ function renderChangesBar() {
   $("changes-bar").hidden = zones.length === 0;
   $("changes-text").textContent = zones.length
     ? t("changes.pending", { zones: zones.map((id) => haName(id, zoneData(id)?.name)).join(", ") }) : "";
+  renderZoneButtons();
+}
+
+// The buttons below the schedule: copying names the chosen zone; cancelling
+// only shows when that zone has changes.
+function renderZoneButtons() {
+  const zone = zoneData(app.zone);
+  $("copy-zone").hidden = !zone?.schedule;
+  $("copy-zone").textContent = zone ? t("schedule.copy_zone", { zone: haName(zone.zone_id, zone.name) }) : "";
+  $("reset-zone").hidden = !isChanged(app.zone);
 }
 
 $("discard-all").addEventListener("click", () => {

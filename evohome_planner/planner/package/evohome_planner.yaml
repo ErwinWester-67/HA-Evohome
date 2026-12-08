@@ -36,6 +36,13 @@ rest_command:
     method: get
     timeout: 30
 
+  # What the guard did, newest first (also as text in "message"). Used by the
+  # Evohome log card (evohome-cards).
+  evohome_planner_activity:
+    url: "http://local-evohome-planner:8099/api/activity"
+    method: get
+    timeout: 30
+
   # The weekly schedule of one zone (also as text in "message").
   evohome_planner_schedule:
     url: "http://local-evohome-planner:8099/api/schedule/{{ zone | default('') | urlencode }}"

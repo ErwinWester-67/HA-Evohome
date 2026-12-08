@@ -51,6 +51,10 @@ is a manual step, the app does not do it by itself:
 The scripts then appear under **Settings → Automations & scenes → Scripts**.
 Examples are in chapter 10 of the manual.
 
+The weekly schedule and log cards from
+[evohome-cards](https://github.com/ErwinWester-67/evohome-cards) 0.4.0 also
+need this package (downloaded from app 0.7.0 or newer).
+
 ## Sensors for dashboards
 
 For every zone the app creates a sensor by itself, for example

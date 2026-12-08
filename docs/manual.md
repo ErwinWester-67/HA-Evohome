@@ -127,10 +127,10 @@ day still applies.
 - **Copy to** (in the same panel): tick days, or choose **Mo–Fr** or **all**,
   and click **Copy**. The day is then taken over on those days.
 - **Close**: with **Close**, the ✕ at the top right or the Esc key.
-- **Copy this zone to…**: takes over the whole weekly schedule of this zone in
-  other zones.
-- **Discard the changes of this zone**: puts this zone back as it is in
-  evohome.
+- **Copy zone … to…** (with the name of the chosen zone): takes over the whole
+  weekly schedule of this zone in other zones.
+- **Cancel the changes of this zone**: puts this zone back as it is in
+  evohome. This button only shows when the zone has changes.
 
 A changed day or zone gets a dot (•). A bar appears at the bottom: *"Not sent
 to evohome yet"*. Your changes are then only in your browser.
@@ -145,7 +145,7 @@ to evohome yet"*. Your changes are then only in your browser.
 3. Click **Apply**. The app first makes a backup, then writes the new schedule
    to evohome and reads it back to check. This takes a few seconds per zone.
 
-**Discard** in the bar drops all your changes.
+**Cancel** in the bar drops all your changes.
 
 > **Note:** changes you have not applied are lost when you close the page or
 > when the app is updated.
@@ -272,6 +272,11 @@ The steps are also in the app, under **Settings → Scripts**.
 > address `http://local-evohome-planner:8099`. Then replace that with the
 > address the app shows under **Settings → Scripts** and restart Home
 > Assistant.
+
+> **Dashboard cards.** The weekly schedule and log cards from
+> [evohome-cards](https://github.com/ErwinWester-67/evohome-cards) (0.4.0 and
+> newer) use this package. Got the package from an older version? Download it
+> again (from app 0.7.0) and restart Home Assistant.
 
 ### The scripts
 

@@ -132,10 +132,10 @@ temperatuur van de vorige dag.
 - **Kopiëren naar** (in hetzelfde paneel): vink dagen aan, of kies **ma–vr** of
   **alle**, en klik **Kopieer**. De dag wordt dan overgenomen op die dagen.
 - **Sluiten**: met **Sluiten**, het ✕ rechtsboven of de Esc-toets.
-- **Deze zone kopiëren naar…**: neemt het hele weekschema van deze zone over in
-  andere zones.
-- **Wijzigingen van deze zone weggooien**: zet deze zone terug zoals hij in
-  evohome staat.
+- **Zone … kopiëren naar…** (met de naam van de gekozen zone): neemt het hele
+  weekschema van deze zone over in andere zones.
+- **Wijzigingen van deze zone annuleren**: zet deze zone terug zoals hij in
+  evohome staat. Deze knop is er alleen als de zone gewijzigd is.
 
 Een gewijzigde dag of zone krijgt een puntje (•). Onderaan verschijnt een balk:
 *"Nog niet naar evohome gestuurd"*. Je wijzigingen staan dan alleen nog in je
@@ -151,7 +151,7 @@ browser.
    schema naar evohome en leest het terug ter controle. Dat duurt per zone
    enkele seconden.
 
-Met **Weggooien** in de balk vervallen al je wijzigingen.
+Met **Annuleren** in de balk vervallen al je wijzigingen.
 
 > **Let op:** wijzigingen die je nog niet hebt toegepast, raak je kwijt als je
 > de pagina sluit of als de app wordt bijgewerkt.
@@ -284,6 +284,11 @@ De stappen staan ook in de app, bij **Instellingen → Scripts**.
 > [GitHub](../evohome_planner/planner/package/evohome_planner.yaml), met het
 > adres `http://local-evohome-planner:8099`. Vervang dat dan door het adres dat
 > de app toont bij **Instellingen → Scripts** en herstart Home Assistant.
+
+> **Dashboardcards.** De kaarten voor weekschema en logboek uit
+> [evohome-cards](https://github.com/ErwinWester-67/evohome-cards) (0.4.0 en
+> nieuwer) gebruiken dit package. Heb je het package al van een oudere versie?
+> Download het dan opnieuw (vanaf app 0.7.0) en herstart Home Assistant.
 
 ### De scripts
 

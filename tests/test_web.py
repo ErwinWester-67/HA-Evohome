@@ -194,6 +194,21 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status, 404)
         self.assertEqual((await r.json())["error"], 'Zone "attic" not found. Known zones: Kitchen.')
 
+    async def test_api_activity(self):
+        self.client.app[web_mod.GUARD_KEY].activity.appendleft(guard_mod.Activity(
+            guard_mod.Guard.now(), "Kitchen",
+            web_mod.msg("nothing_written", error=web_mod.msg("not_fetched")), "warning"))
+        r = await self.client.get("/api/activity?lang=nl")  # always English
+        self.assertEqual(r.status, 200)
+        body = await r.json()
+        item = body["activity"][0]
+        self.assertEqual(item["zone"], "Kitchen")
+        self.assertEqual(item["level"], "warning")
+        self.assertEqual(item["text"], "Nothing written: The schedule of this zone has not been fetched yet.")
+        self.assertEqual(item["key"], "nothing_written")
+        self.assertEqual(item["params"], {"error": {"key": "not_fetched", "params": {}}})
+        self.assertIn("Kitchen: Nothing written", body["message"])
+
     async def test_api_propose_and_apply(self):
         r = await self.client.post("/api/schedule/propose", json={
             "zone": "kitchen", "days": "mon", "from": "13:00", "to": "15:00", "temperature": 18.5})

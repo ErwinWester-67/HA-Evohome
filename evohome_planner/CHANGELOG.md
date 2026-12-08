@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+- New: `GET /api/activity` with what the guard did (newest first, at most
+  50), and `rest_command.evohome_planner_activity` in the package. Besides the
+  English `text`, each item has `key` and `params`, so a dashboard card can
+  show it in its own language. The API itself stays English.
+- For the weekly schedule and log cards in
+  [evohome-cards](https://github.com/ErwinWester-67/evohome-cards) 0.4.0:
+  download the package again (Settings → Scripts) and restart Home Assistant.
+- Schedules: the copy button names the chosen zone ("Copy zone Kitchen to…").
+  "Cancel the changes of this zone" only shows when that zone has changes.
+- "Discard" is now called "Cancel" (in the bar at the bottom and in the help).
+
 ## 0.6.1
 
 - Texts and documentation use Home Assistant's current menu name **Tools**

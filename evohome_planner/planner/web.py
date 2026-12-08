@@ -472,6 +472,34 @@ async def api_zones(request: web.Request) -> web.Response:
     return web.json_response({"zones": zones, "message": names})
 
 
+def msg_json(message: Msg) -> dict:
+    """A message as data, so a client (the dashboard cards) can translate it
+    itself: {"key": ..., "params": {...}}; a value may again be such a dict."""
+    params = {}
+    for name, value in message.params.items():
+        if isinstance(value, Msg):
+            value = msg_json(value)
+        elif not isinstance(value, (str, int, float, bool, type(None))):
+            value = str(value)
+        params[name] = value
+    return {"key": message.key, "params": params}
+
+
+@_api
+async def api_activity(request: web.Request) -> web.Response:
+    """What the guard did, newest first (at most 50). English "text", plus
+    "key" and "params" for a client that shows it in another language."""
+    ha = request.app[HA_KEY]
+    items = []
+    for a in list(request.app[GUARD_KEY].activity)[:50]:
+        items.append({
+            "time": ha.local(a.time).isoformat(timespec="seconds"),
+            "zone": a.zone, "level": a.level, "text": a.text.text("en"), **msg_json(a.text),
+        })
+    lines = [f"{i['time'][11:16]} {i['zone']}: {i['text']}" for i in items[:10]]
+    return web.json_response({"activity": items, "message": "\n".join(lines) or "No activity."})
+
+
 @_api
 async def api_zone_schedule(request: web.Request) -> web.Response:
     zone_id = _find_zone(request, request.match_info["zone"])
@@ -622,6 +650,7 @@ def create_app(
     app.router.add_post("/api/backups/{name}/restore", api_restore)
     # API for Home Assistant scripts (see package/evohome_planner.yaml)
     app.router.add_get("/api/zones", api_zones)
+    app.router.add_get("/api/activity", api_activity)
     app.router.add_get("/api/schedule/{zone}", api_zone_schedule)
     app.router.add_post("/api/schedule/propose", api_schedule_propose)
     app.router.add_post("/api/schedule/apply/{proposal_id}", api_schedule_apply)
