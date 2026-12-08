@@ -309,7 +309,12 @@ async def _write(request: web.Request, proposal) -> tuple[Path, list[Msg]]:
     for change in proposal.changes:
         child = evohome.children.get(change.zone_id)
         if child is not None and child.schedule == change.after:
-            guard.note(change.name, msg("act_schedule_changed", days=",".join(change.days), backup=path.name))
+            days = ",".join(change.days)
+            if proposal.restored:
+                text = msg("act_backup_restored", restored=proposal.restored, days=days, backup=path.name)
+            else:
+                text = msg("act_schedule_changed", days=days, backup=path.name)
+            guard.note(change.name, text)
         else:
             mine = [p for p in problems if p.params.get("zone") in (change.name, child.name if child else None)]
             error = mine[0] if mine else msg("readback_differs", zone=change.name)
@@ -400,7 +405,9 @@ async def api_restore(request: web.Request) -> web.Response:
             return bad(request, msg("zone_error", zone=zone["name"], error=schedule_msg(err)))
         except EvohomeUnavailable as err:
             return bad(request, err.msg, 503)
-    proposal = request.app[PROPOSALS_KEY].add(changes, source=f"back-up {data['created']}")
+    created = str(data["created"])
+    proposal = request.app[PROPOSALS_KEY].add(
+        changes, source=f"back-up {created}", restored=created[:16].replace("T", " "))
     return web.json_response(proposal.as_dict(lang(request)))
 
 

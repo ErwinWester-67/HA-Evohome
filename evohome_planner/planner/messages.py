@@ -75,6 +75,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "act_set_failed": "override zetten mislukt: {error}",
         "act_schedule_changed": "weekschema gewijzigd ({days}); back-up {backup}",
         "act_schedule_not_written": "weekschema niet gewijzigd: {error}",
+        "act_backup_restored": "back-up van {restored} teruggezet ({days}); vooraf back-up {backup}",
         # API for scripts (and Assist)
         "bad_days": "Onbekende dagen: {days}. De API verwacht Engels: mon-fri, sat,sun, weekdays, weekend, all of een dagnaam (monday … sunday).",
         "bad_time": "Ongeldige tijd: {time}. Gebruik UU:MM, bijvoorbeeld 07:30 (stappen van 10 minuten, tot 24:00).",
@@ -143,6 +144,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "act_set_failed": "setting the override failed: {error}",
         "act_schedule_changed": "weekly schedule changed ({days}); backup {backup}",
         "act_schedule_not_written": "weekly schedule not changed: {error}",
+        "act_backup_restored": "backup of {restored} restored ({days}); backup before: {backup}",
         "bad_days": "Unknown days: {days}. Use mon-fri, sat,sun, weekdays, weekend, all or a day name (monday … sunday).",
         "bad_time": "Invalid time: {time}. Use HH:MM, for example 07:30 (steps of 10 minutes, up to 24:00).",
         "bad_points": "Invalid switchpoints: give a list with time (HH:MM) and temperature.",

@@ -141,6 +141,13 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await r.json())["ok"])
         self.assertEqual(await self.schedule(), schedule)
 
+        # The log tells which backup was restored, the plain apply before it not.
+        log = (await (await self.client.get("/api/activity")).json())["activity"]
+        self.assertEqual([i["key"] for i in log[:2]], ["act_backup_restored", "act_schedule_changed"])
+        self.assertEqual(log[0]["params"]["days"], "monday")
+        self.assertRegex(log[0]["params"]["restored"], r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
+        self.assertRegex(log[0]["text"], r"^backup of \d{4}-.* restored \(Monday\); backup before: \d{8}-\d{6}")
+
     async def test_conflict_is_not_written(self):
         schedule = await self.schedule()
         new = {**schedule, "monday": [{"time": "06:00", "temperature": 20}]}

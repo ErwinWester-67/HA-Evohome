@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.1
+
+- Restoring a backup now has its own line in the activity log, with which
+  backup was restored and the backup made just before: "Kitchen: backup of
+  2026-12-08 18:40 restored (Tuesday, Wednesday); backup before:
+  20261208-201512.json". Other changes keep "weekly schedule changed".
+
 ## 0.8.0
 
 - The activity log now also shows every applied schedule change (from the

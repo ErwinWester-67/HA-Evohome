@@ -34,6 +34,7 @@ class Proposal:
     changes: list[Change]
     created: datetime
     source: str = ""
+    restored: str = ""  # when the backup was made, for a proposal that restores one
 
     def summary(self, lang: str = DEFAULT) -> str:
         """Summary in a language, e.g. for Assist or the log."""
@@ -80,7 +81,7 @@ class Proposals:
         for key in [k for k, p in self.items.items() if p.created < limit]:
             del self.items[key]
 
-    def add(self, changes: list[Change], source: str = "") -> Proposal:
+    def add(self, changes: list[Change], source: str = "", restored: str = "") -> Proposal:
         """Keep only zones that really change."""
         self._expire()
         proposal = Proposal(
@@ -88,6 +89,7 @@ class Proposals:
             changes=[c for c in changes if c.days],
             created=self.now(),
             source=source,
+            restored=restored,
         )
         self.items[proposal.id] = proposal
         return proposal
