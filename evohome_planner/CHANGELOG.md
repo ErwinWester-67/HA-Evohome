@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+- Copying a zone to a zone that already has the same schedule now says so
+  ("Living room already has this schedule"), instead of "Copied" with a
+  button that does not appear. The count only includes zones that change.
+
 ## 0.7.0
 
 - New: `GET /api/activity` with what the guard did (newest first, at most

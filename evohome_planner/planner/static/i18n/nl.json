@@ -119,6 +119,7 @@
   "copy.intro": "Het hele weekschema (met je wijzigingen) wordt overgenomen. Er wordt nog niets geschreven.",
   "copy.go": "Kopiëren",
   "copy.done": "Gekopieerd naar {n} zone(s). Nog niet toegepast: controleer en pas toe via de knop onderaan.",
+  "copy.same": "{zones} heeft al dit schema; er is niets te wijzigen.",
 
   "changes.pending": "Nog niet naar evohome gestuurd: {zones}. Controleer de wijzigingen en pas ze toe.",
   "changes.discard": "Annuleren",

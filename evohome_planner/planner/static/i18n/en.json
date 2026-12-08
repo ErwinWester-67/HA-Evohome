@@ -119,6 +119,7 @@
   "copy.intro": "The whole weekly schedule (with your changes) is copied. Nothing is written yet.",
   "copy.go": "Copy",
   "copy.done": "Copied to {n} zone(s). Not applied yet: review and apply with the button at the bottom.",
+  "copy.same": "{zones} already has this schedule; there is nothing to change.",
 
   "changes.pending": "Not sent to evohome yet: {zones}. Review the changes and apply them.",
   "changes.discard": "Cancel",

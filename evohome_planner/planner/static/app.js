@@ -595,12 +595,17 @@ $("copy-zone").addEventListener("click", () => {
       text: t("copy.go"), action: () => {
         const targets = [...document.querySelectorAll("[data-copy-zone]:checked")].map((b) => b.value);
         const source = clone(current(app.zone));
-        for (const t of targets) {
-          if (same(source, zoneData(t).schedule)) delete app.drafts[t];
-          else app.drafts[t] = clone(source);
+        const unchanged = [];
+        for (const id of targets) {
+          if (same(source, zoneData(id).schedule)) {
+            delete app.drafts[id];  // already has this schedule: nothing to apply
+            unchanged.push(haName(id, zoneData(id).name));
+          } else app.drafts[id] = clone(source);
         }
         renderEditor();
-        if (targets.length) toast(t("copy.done", { n: targets.length }));
+        const copied = targets.length - unchanged.length;
+        if (copied) toast(t("copy.done", { n: copied }));
+        else if (unchanged.length) toast(t("copy.same", { zones: unchanged.join(", ") }));
       },
     }]);
 });
