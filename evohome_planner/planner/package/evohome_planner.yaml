@@ -71,7 +71,20 @@ rest_command:
        "temperature": {{ temperature | default('') | string | tojson }},
        "points": {{ points | default([]) | tojson }}}
 
-  # Apply a proposal (id from the answer of propose).
+  # Propose copying the whole weekly schedule of a zone to other zones.
+  #   zone: the source (name, entity id or zone id)
+  #   to: the other zones, comma-separated ("Hall,Bedroom") or a list
+  # Writes nothing: apply the answer's id with evohome_planner_apply.
+  evohome_planner_copy:
+    url: "http://local-evohome-planner:8099/api/schedule/copy"
+    method: post
+    timeout: 30
+    content_type: "application/json"
+    payload: >-
+      {"zone": {{ zone | default('') | string | tojson }},
+       "to": {{ to | default('') | tojson }}}
+
+  # Apply a proposal (id from the answer of propose or copy).
   evohome_planner_apply:
     url: "http://local-evohome-planner:8099/api/schedule/apply/{{ proposal_id | default('none') }}"
     method: post

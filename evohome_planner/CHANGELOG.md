@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0
+
+- API: `POST /api/schedule/copy` with `{"zone": source, "to": "Hall,Bedroom"}`
+  (or a list) proposes the whole weekly schedule of one zone on other zones,
+  as one proposal. Apply it as usual. The package has a new REST command,
+  `evohome_planner_copy`, for the weekly schedule card (evohome-cards 0.6.0):
+  **download the package again** and restart Home Assistant.
+
 ## 0.8.3
 
 - The sidebar item is now called **Evohome Planner**, with the icon

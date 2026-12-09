@@ -269,6 +269,51 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
             "zone": "kitchen", "days": "tue", "points": "06:30 21"})
         self.assertIn("Invalid switchpoints", (await r.json())["error"])
 
+    async def add_children(self):
+        """Two more zones with other schedules, and hot water."""
+        evohome = self.client.app[web_mod.EVOHOME_KEY]
+        flat = [{"day_of_week": d, "switchpoints": [{"time_of_day": "00:00:00", "heat_setpoint": 17.0}]}
+                for d in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")]
+        self.hall, self.bedroom = FakeDevice(flat), FakeDevice(flat)
+        evohome.children["1000002"] = Child("1000002", "Hall", False, 5.0, 35.0, self.hall)
+        evohome.children["1000003"] = Child("1000003", "Bedroom", False, 5.0, 35.0, self.bedroom)
+        evohome.children["1000009"] = Child("1000009", "Hot water", True, 30.0, 85.0, FakeDevice(flat))
+        await evohome.refresh(force=True)
+        return evohome
+
+    async def test_api_copy(self):
+        evohome = await self.add_children()
+        r = await self.client.post("/api/schedule/copy", json={"zone": "kitchen", "to": "Hall, bedroom"})
+        self.assertEqual(r.status, 200, await r.text())
+        proposal = await r.json()
+        self.assertEqual([c["name"] for c in proposal["changes"]], ["Hall", "Bedroom"])
+        self.assertIn("only a proposal", proposal["message"])
+        self.assertEqual(self.hall.writes + self.bedroom.writes, 0)
+        r = await self.client.post(f"/api/schedule/apply/{proposal['id']}")
+        body = await r.json()
+        self.assertTrue(body["ok"], body)
+        kitchen = evohome.children["1000001"].schedule
+        self.assertEqual(evohome.children["1000002"].schedule, kitchen)
+        self.assertEqual(evohome.children["1000003"].schedule, kitchen)
+        # A list works too; a zone that already has the schedule gives no change.
+        r = await self.client.post("/api/schedule/copy", json={"zone": "kitchen", "to": ["1000002"]})
+        self.assertEqual((await r.json())["changes"], [])
+
+    async def test_api_copy_errors(self):
+        await self.add_children()
+        cases = [
+            ({"zone": "kitchen", "to": "kitchen"}, "cannot be copied to itself"),
+            ({"zone": "kitchen", "to": "Hot water"}, "not possible for hot water"),
+            ({"zone": "kitchen", "to": "Attic"}, 'Zone "Attic" not found'),
+            ({"zone": "kitchen", "to": ""}, "Missing: to"),
+            ({"zone": "kitchen", "to": " , "}, "Missing: to"),
+            ({"zone": "Hot water", "to": "Hall"}, "not possible for hot water"),
+        ]
+        for body, text in cases:
+            r = await self.client.post("/api/schedule/copy", json=body)
+            self.assertIn(r.status, (400, 404), body)
+            self.assertIn(text, (await r.json())["error"], body)
+
     def test_activity_survives_a_restart(self):
         path = self.data / "activity.json"
         first = guard_mod.Guard(None, None, activity_path=path)

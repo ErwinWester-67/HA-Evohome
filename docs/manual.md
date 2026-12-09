@@ -286,7 +286,8 @@ The steps are also in the app, under **Settings → Scripts**.
 > **Dashboard cards.** The weekly schedule and log cards from
 > [evohome-cards](https://github.com/ErwinWester-67/evohome-cards) use this
 > package. For evohome-cards 0.5.0 (with the day editor) download the package
-> again from app 0.8.0 and restart Home Assistant. Cards not showing after an
+> again from app 0.8.0 and restart Home Assistant; for evohome-cards 0.6.0
+> (copying a zone) from app 0.9.0. Cards not showing after an
 > update? See "Cards do not appear" in the evohome-cards README; usually it is
 > the cache of the browser or the app.
 

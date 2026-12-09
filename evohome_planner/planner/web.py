@@ -9,6 +9,7 @@ over /ws when something changes.
 
 from __future__ import annotations
 
+import copy
 from datetime import datetime, timedelta
 import logging
 import os
@@ -537,11 +538,7 @@ async def api_schedule_propose(request: web.Request) -> web.Response:
     these switchpoints on those days (the day editor of the dashboard card)."""
     body = await _body(request)
     zone_id = _find_zone(request, _field(body, "zone"))
-    child = request.app[EVOHOME_KEY].child(zone_id)
-    if child.dhw:
-        raise _ApiError(msg("not_for_hot_water"))
-    if child.schedule is None:
-        raise _ApiError(msg("not_fetched"), 503)
+    child = _schedule_child(request, zone_id)
     days = parse_days(_field(body, "days"))
     if body.get("points") not in (None, "", []):
         new = set_points(child.schedule, days, parse_points(body["points"]))
@@ -553,13 +550,51 @@ async def api_schedule_propose(request: web.Request) -> web.Response:
         except (TypeError, ValueError):
             raise _ApiError(msg("invalid_input_detail", detail="temperature")) from None
         new = apply_period(child.schedule, days, start, end, temperature)
-    change = _make_change(request, zone_id, new)
-    proposal = request.app[PROPOSALS_KEY].add([change], source="api")
+    return _proposal_answer(request, [_make_change(request, zone_id, new)])
+
+
+def _proposal_answer(request: web.Request, changes: list[Change]) -> web.Response:
+    """A proposal from the API, with a message for people."""
+    proposal = request.app[PROPOSALS_KEY].add(changes, source="api")
     language = lang(request)
     data = proposal.as_dict(language)
     hint = msg("proposal_hint").text(language) if proposal.changes else ""
     data["message"] = f"{data['summary']}\n{hint}".strip()
     return web.json_response(data)
+
+
+def _schedule_child(request: web.Request, zone_id: str):
+    """A heating zone whose schedule has been fetched (not hot water)."""
+    child = request.app[EVOHOME_KEY].child(zone_id)
+    if child.dhw:
+        raise _ApiError(msg("not_for_hot_water"))
+    if child.schedule is None:
+        raise _ApiError(msg("not_fetched"), 503)
+    return child
+
+
+@_api
+async def api_schedule_copy(request: web.Request) -> web.Response:
+    """{"zone": source, "to": "Hall,Bedroom" or a list}: the whole weekly
+    schedule of the source on the other zones, as one proposal."""
+    body = await _body(request)
+    source_id = _find_zone(request, _field(body, "zone"))
+    source = _schedule_child(request, source_id)
+    targets = _field(body, "to")
+    if isinstance(targets, str):
+        targets = targets.split(",")
+    if not isinstance(targets, list):
+        raise _ApiError(msg("invalid_input_detail", detail="to"))
+    target_ids = list(dict.fromkeys(_find_zone(request, t) for t in targets if str(t).strip()))
+    if not target_ids:
+        raise _ApiError(msg("missing_field", field="to"))
+    changes = []
+    for target_id in target_ids:
+        if target_id == source_id:
+            raise _ApiError(msg("same_zone", zone=_zone_name(request, source_id, source.name)))
+        _schedule_child(request, target_id)
+        changes.append(_make_change(request, target_id, copy.deepcopy(source.schedule)))
+    return _proposal_answer(request, changes)
 
 
 @_api
@@ -671,6 +706,7 @@ def create_app(
     app.router.add_get("/api/activity", api_activity)
     app.router.add_get("/api/schedule/{zone}", api_zone_schedule)
     app.router.add_post("/api/schedule/propose", api_schedule_propose)
+    app.router.add_post("/api/schedule/copy", api_schedule_copy)
     app.router.add_post("/api/schedule/apply/{proposal_id}", api_schedule_apply)
     app.router.add_post("/api/settings/duration", api_settings_duration)
     return app
