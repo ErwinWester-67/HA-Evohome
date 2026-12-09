@@ -13,8 +13,9 @@
   but that Honeywell still reports is set back to the schedule. Seen on
   2026-12-09: the evohome app followed the schedule, Home Assistant still
   showed "until 10:04" in the evening.
-- Both count towards the limit of 3 corrections per hour, respect "off" per
-  zone and the trial mode, and have their own line in the activity log.
+- Setting back to the schedule (both cases above) counts towards the limit of
+  3 corrections per hour, respects "off" per zone and the trial mode, and has
+  its own line in the activity log.
 
 ## 0.8.1
 
