@@ -10,7 +10,7 @@ Layout::
         },
         "overrides": {
             "1000001": {"until": "2026-12-06T15:40:00+00:00", "minutes": 180,
-                        "set_at": "2026-12-06T12:40:00+00:00"}
+                        "set_at": "2026-12-06T12:40:00+00:00", "target": 21.0}
         }
     }
 """
@@ -119,11 +119,22 @@ class Store:
         except (KeyError, TypeError, ValueError):
             return None
 
-    def set_own_override(self, zone_id: str, until: datetime, minutes: int, set_at: datetime) -> None:
+    def own_target(self, zone_id: str) -> float | None:
+        """The temperature of our own override; None for one stored before 0.8.2."""
+        item = self.own_override(zone_id)
+        try:
+            return float(item["target"]) if item and item.get("target") is not None else None
+        except (TypeError, ValueError):
+            return None
+
+    def set_own_override(
+        self, zone_id: str, until: datetime, minutes: int, set_at: datetime, target: float | None = None
+    ) -> None:
         self._data["overrides"][zone_id] = {
             "until": until.isoformat(timespec="seconds"),
             "minutes": minutes,
             "set_at": set_at.isoformat(timespec="seconds"),
+            "target": target,
         }
         self._save()
 

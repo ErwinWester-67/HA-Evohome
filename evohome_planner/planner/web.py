@@ -116,6 +116,8 @@ def _zone_note(store: Store, guard: Guard, zone_id: str, language: str) -> dict:
         note = ("ok", msg("note_own"))
     elif action is Action.SET and store.dry_run:
         note = ("warn", msg("note_would_set", minutes=decision.minutes))
+    elif action in (Action.RESET, Action.EXPIRED) and store.dry_run:
+        note = ("warn", msg("note_would_reset"))
     elif action is Action.OFF:
         note = ("muted", msg("note_off"))
     elif action is Action.LIMIT:

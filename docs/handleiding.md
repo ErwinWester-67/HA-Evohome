@@ -231,6 +231,13 @@ iemand de radiatorknop naar 21°. Met een duur van 2 uur zet de bewaker er
   volgt de kamer het schema zoals het op dat moment is.
 - **Zet je de kamer zelf terug op het schema**, dan vervalt de eindtijd van de
   bewaker vanzelf.
+- **Kies je de temperatuur die het schema op dat moment wil**, dan zet de
+  bewaker de kamer direct terug op het schema in plaats van een eindtijd te
+  zetten. Dat geldt ook als je de temperatuur wijzigt terwijl de eindtijd van
+  de bewaker nog loopt.
+- **Blijft een tijdelijke wijziging na de eindtijd hangen** (Honeywell meldt hem
+  soms nog terwijl de regelaar het schema al volgt), dan zet de bewaker de
+  kamer 10 minuten na de eindtijd terug op het schema.
 - **Veiligheid:** de bewaker grijpt hoogstens 3 keer per uur per zone in.
 - **Warm water** wordt niet bewaakt.
 

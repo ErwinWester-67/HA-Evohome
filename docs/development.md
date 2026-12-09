@@ -82,7 +82,11 @@ be `default` or `off`.
 ## Guard
 
 The guard uses `evohome.set_zone_override` (target: the zone's climate entity,
-`setpoint`, `duration` up to 1 day) of the built-in integration. It never asks
+`setpoint`, `duration` up to 1 day) of the built-in integration, and
+`climate.set_preset_mode` with `preset_mode: none` to go back to the schedule
+(`evohome.clear_zone_override` is not offered in every Home Assistant version).
+What the schedule wants now comes from the state attribute
+`status.setpoints.this_sp_temp` (valid until `next_sp_from`). It never asks
 Honeywell itself; it only reacts to state changes in Home Assistant. Settings
 and the end times it set are kept in `/data/state.json`.
 

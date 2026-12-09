@@ -49,6 +49,8 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
         data = Path(self._tmp.name)
         raw = json.loads((FIXTURES / "evohome_schedule_raw.json").read_text(encoding="utf-8"))
         state = json.loads((FIXTURES / "ha_climate_kitchen_temporary.json").read_text(encoding="utf-8"))
+        # The recorded end time lies in the past; an expired override is reset (0.8.2).
+        state["attributes"]["status"]["setpoint_status"]["until"] = "2099-01-01T22:00:00+01:00"
 
         ha = HomeAssistant(None, token="x")
         ha.connected.set()

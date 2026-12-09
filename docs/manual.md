@@ -219,6 +219,13 @@ At 16:00 the kitchen goes back to 15°.
   the end time the room follows the schedule as it is at that moment.
 - **If you set the room back to the schedule yourself**, the guard's end time
   simply lapses.
+- **If you choose the temperature the schedule wants at that moment**, the
+  guard sets the room back to the schedule instead of setting an end time.
+  This also applies when you change the temperature while the guard's end
+  time is still running.
+- **If a temporary change stays after its end time** (Honeywell sometimes
+  still reports it while the controller already follows the schedule), the
+  guard sets the room back to the schedule 10 minutes after the end time.
 - **Safety:** the guard steps in at most 3 times per hour per zone.
 - **Hot water** is not guarded.
 

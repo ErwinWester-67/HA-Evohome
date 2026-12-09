@@ -4,10 +4,17 @@ Home Assistant tells us the state of every zone (no polling at Honeywell).
 For each zone:
 
 - FollowSchedule: nothing to do; forget our own override.
-- An override whose ``until`` matches the one we set (±2 min): ours, leave it.
-- Any other override (other or no ``until``): a person changed it. Set an
-  override with the same target temperature that ends after the zone's
-  duration, and remember its end.
+- A temporary override whose ``until`` passed more than 10 minutes ago:
+  Honeywell sometimes keeps reporting it although the controller follows the
+  schedule again. Set the zone back to the schedule (preset ``none``).
+- An override whose ``until`` matches the one we set (±2 min) and whose
+  temperature is the one we set: ours, leave it.
+- Any other override (other or no ``until``, or another temperature during
+  our override): a person changed it.
+  - Is the new temperature the one the schedule wants now: set the zone back
+    to the schedule.
+  - Otherwise: set an override with the same target temperature that ends
+    after the zone's duration, and remember its end and temperature.
 
 Loop protection: right after our own call, wait up to 2 minutes for Home
 Assistant to show it, and accept an ``until`` within ±10 minutes of the
@@ -44,6 +51,8 @@ PERMANENT = "PermanentOverride"
 OWN_TOLERANCE = timedelta(minutes=2)
 PENDING_WINDOW = timedelta(minutes=2)
 ADOPT_TOLERANCE = timedelta(minutes=10)
+EXPIRED_GRACE = timedelta(minutes=10)
+TEMP_TOLERANCE = 0.05
 MAX_CORRECTIONS = 3
 CORRECTION_WINDOW = timedelta(hours=1)
 CHECK_INTERVAL = 300  # seconds; re-check all zones in case an event was missed
@@ -58,6 +67,8 @@ class Action(Enum):
     OFF = "off"  # zone is not guarded
     LIMIT = "limit"  # too many corrections
     SET = "set"  # set an override for `minutes`
+    RESET = "reset"  # a person chose the schedule's temperature: back to the schedule
+    EXPIRED = "expired"  # the end time passed but the override is still reported
 
 
 @dataclass(frozen=True)
@@ -70,12 +81,14 @@ class ZoneState:
     target: float | None
     available: bool = True
     current: float | None = None  # measured temperature (display only)
+    schedule_target: float | None = None  # what the schedule wants now (per Home Assistant)
+    schedule_next: datetime | None = None  # until when schedule_target applies
 
 
 @dataclass(frozen=True)
 class Pending:
     called_at: datetime
-    expected_until: datetime
+    expected_until: datetime | None  # None: we asked for the schedule
 
 
 @dataclass(frozen=True)
@@ -109,6 +122,7 @@ def zone_state(state: dict[str, Any]) -> ZoneState | None:
     attributes = zone.attributes
     status = attributes.get("status") if isinstance(attributes.get("status"), dict) else attributes
     setpoint = status.get("setpoint_status") or {}
+    setpoints = status.get("setpoints") if isinstance(status.get("setpoints"), dict) else {}
     target = attributes.get("temperature", setpoint.get("target_heat_temperature"))
     target = _float(target)
     return ZoneState(
@@ -120,11 +134,24 @@ def zone_state(state: dict[str, Any]) -> ZoneState | None:
         target=target,
         available=state.get("state") not in ("unavailable", "unknown", None),
         current=_float(attributes.get("current_temperature")),
+        schedule_target=_float(setpoints.get("this_sp_temp")),
+        schedule_next=_parse_time(setpoints.get("next_sp_from")),
     )
 
 
 def _close(a: datetime | None, b: datetime | None, tolerance: timedelta) -> bool:
     return a is not None and b is not None and abs(a - b) <= tolerance
+
+
+def _same_temp(a: float | None, b: float | None) -> bool:
+    return a is not None and b is not None and abs(a - b) <= TEMP_TOLERANCE
+
+
+def schedule_wants(zone: ZoneState, now: datetime) -> float | None:
+    """The schedule's temperature now, if Home Assistant's value is still current."""
+    if zone.schedule_next is not None and now >= zone.schedule_next:
+        return None
+    return zone.schedule_target
 
 
 def decide(
@@ -135,13 +162,17 @@ def decide(
     minutes: int | None,
     recent_corrections: int,
     now: datetime,
+    own_target: float | None = None,
 ) -> Decision:
     """What to do with one zone. No side effects."""
     if not zone.available or zone.mode not in (FOLLOW, TEMPORARY, PERMANENT):
         return Decision(Action.NONE)
     if zone.mode == FOLLOW:
         return Decision(Action.FOLLOWS)
-    if _close(zone.until, own_until, OWN_TOLERANCE):
+    expired = zone.mode == TEMPORARY and zone.until is not None and now - zone.until > EXPIRED_GRACE
+    # own_target None: an override set before the guard kept the temperature.
+    if (not expired and _close(zone.until, own_until, OWN_TOLERANCE)
+            and (own_target is None or _same_temp(zone.target, own_target))):
         return Decision(Action.OWN)
     if pending is not None and now - pending.called_at <= PENDING_WINDOW:
         if _close(zone.until, pending.expected_until, ADOPT_TOLERANCE):
@@ -153,6 +184,10 @@ def decide(
         return Decision(Action.NONE)
     if recent_corrections >= MAX_CORRECTIONS:
         return Decision(Action.LIMIT)
+    if expired:
+        return Decision(Action.EXPIRED)
+    if _same_temp(zone.target, schedule_wants(zone, now)):
+        return Decision(Action.RESET)
     return Decision(Action.SET, minutes)
 
 
@@ -286,6 +321,7 @@ class Guard:
         decision = decide(
             zone,
             own_until=self.store.own_until(zone.zone_id),
+            own_target=self.store.own_target(zone.zone_id),
             pending=pending,
             minutes=self.store.zone_minutes(zone.zone_id),
             recent_corrections=self._recent(zone.zone_id, now),
@@ -306,13 +342,46 @@ class Guard:
             self._pending.pop(zone.zone_id, None)
             item = self.store.own_override(zone.zone_id) or {}
             self.store.set_own_override(
-                zone.zone_id, zone.until, item.get("minutes", 0), pending.called_at
+                zone.zone_id, zone.until, item.get("minutes", 0), pending.called_at, item.get("target")
             )
             _LOGGER.debug("%s: eigen override bevestigd tot %s", zone.name, zone.until)
         elif decision.action is Action.LIMIT and first_time:
             self._log(zone, msg("act_limit", max=MAX_CORRECTIONS), "warning")
         elif decision.action is Action.SET:
             await self._set(zone, decision.minutes, now, first_time)
+        elif decision.action in (Action.RESET, Action.EXPIRED):
+            await self._reset(zone, decision.action, now, first_time)
+
+    def _reset_text(self, zone: ZoneState, action: Action, dry: bool) -> Msg:
+        prefix = "act_dry_" if dry else "act_"
+        if action is Action.EXPIRED:
+            until = f"{self.ha.local(zone.until):%H:%M}" if zone.until else "?"
+            return msg(prefix + "expired", time=until)
+        return msg(prefix + "reset_schedule", temp=zone.target)
+
+    async def _reset(self, zone: ZoneState, action: Action, now: datetime, first_time: bool) -> None:
+        """Back to the schedule: preset "none" is FollowSchedule for an evohome zone."""
+        if self.store.dry_run:
+            if first_time:
+                self._log(zone, self._reset_text(zone, action, dry=True))
+            return
+        try:
+            await self.ha.command(
+                {
+                    "type": "call_service",
+                    "domain": "climate",
+                    "service": "set_preset_mode",
+                    "service_data": {"preset_mode": "none"},
+                    "target": {"entity_id": zone.entity_id},
+                }
+            )
+        except (HaError, TimeoutError) as err:
+            self._log(zone, msg("act_reset_failed", error=str(err)), "warning")
+            return
+        self._corrections.setdefault(zone.zone_id, deque()).append(now)
+        self._pending[zone.zone_id] = Pending(now, None)  # wait for FollowSchedule
+        self.store.clear_own_override(zone.zone_id)
+        self._log(zone, self._reset_text(zone, action, dry=False))
 
     async def _set(self, zone: ZoneState, minutes: int, now: datetime, first_time: bool) -> None:
         until = now + timedelta(minutes=minutes)
@@ -340,5 +409,5 @@ class Guard:
             return
         self._corrections.setdefault(zone.zone_id, deque()).append(now)
         self._pending[zone.zone_id] = Pending(now, until)
-        self.store.set_own_override(zone.zone_id, until, minutes, now)
+        self.store.set_own_override(zone.zone_id, until, minutes, now, zone.target)
         self._log(zone, msg(f"act_set_{kind}", temp=zone.target, minutes=minutes))

@@ -18,7 +18,7 @@ from .sensors import Sensors
 from .store import Store
 from .web import PORT, create_app
 
-VERSION = "0.8.1"
+VERSION = "0.8.2"
 
 
 async def main() -> None:

@@ -41,7 +41,7 @@ _LOGGER = logging.getLogger(__name__)
 PREFIX = "sensor.evohome_planner_"
 REFRESH_SECONDS = 900  # safety net; changes are sent at once
 BUNDLE_SECONDS = 1.0
-REVERTING = (Action.OWN, Action.ADOPT, Action.WAIT, Action.SET)
+REVERTING = (Action.OWN, Action.ADOPT, Action.WAIT, Action.SET, Action.RESET, Action.EXPIRED)
 
 
 def sensor_id(climate_entity: str) -> str:

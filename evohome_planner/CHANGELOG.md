@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.8.2
+
+- Guard: a temperature changed *during* the guard's own override was taken
+  for the guard's override (only the end time was compared), so it showed
+  "set by the guard" and logged nothing. The guard now also remembers the
+  temperature it set; another temperature counts as a new manual change.
+- Guard: a manual change to the temperature the schedule wants at that moment
+  sets the zone back to the schedule (preset `none`), instead of an override
+  with an end time.
+- Guard: a temporary override whose end time passed more than 10 minutes ago
+  but that Honeywell still reports is set back to the schedule. Seen on
+  2026-12-09: the evohome app followed the schedule, Home Assistant still
+  showed "until 10:04" in the evening.
+- Both count towards the limit of 3 corrections per hour, respect "off" per
+  zone and the trial mode, and have their own line in the activity log.
+
 ## 0.8.1
 
 - Restoring a backup now has its own line in the activity log, with which
