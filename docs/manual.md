@@ -63,7 +63,7 @@ next to it.
 4. Close the window. **Evohome Planner** now appears at the bottom of the store.
    Open it and click **Install**. The first time this takes a few minutes.
 5. Click **Start** and turn on **Show in sidebar**.
-6. **Evohome** now appears in the sidebar.
+6. **Evohome Planner** now appears in the sidebar.
 
 **Updating:** when a new version is out, you see it under **Settings → Updates**
 or on the app page. Click **Update**.

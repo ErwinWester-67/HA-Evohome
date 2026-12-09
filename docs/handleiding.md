@@ -65,7 +65,7 @@ werkt ernaast.
 4. Sluit het venster. Onderaan de winkel staat nu **Evohome Planner**. Open het
    en klik **Install**. De eerste keer duurt dat een paar minuten.
 5. Klik **Start** en zet **Show in sidebar** aan.
-6. In de zijbalk staat nu **Evohome**.
+6. In de zijbalk staat nu **Evohome Planner**.
 
 **Bijwerken:** verschijnt er een nieuwe versie, dan zie je dat bij
 **Settings → Updates** of op de pagina van de app. Klik **Update**.

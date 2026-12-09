@@ -1,5 +1,5 @@
 name: Evohome Planner
-version: "0.8.2"
+version: "0.8.3"
 slug: evohome_planner
 description: >-
   Weekschema's van evohome bewerken en handmatige wijzigingen na een
@@ -16,8 +16,8 @@ startup: application
 boot: auto
 ingress: true
 ingress_port: 8099
-panel_icon: mdi:radiator
-panel_title: Evohome
+panel_icon: mdi:home-thermometer
+panel_title: Evohome Planner
 homeassistant_api: true
 # username/password are optional: without them only the override guard works.
 # Home Assistant hides empty optional fields ("Show unused optional

@@ -13,7 +13,7 @@ changes fall back to the schedule after a set time.
    **Password** of your Total Connect Comfort account (the same as for the
    evohome app), click **Save** and restart the app. Without an account only
    the guard works.
-2. **Open Evohome** in the sidebar (turn on **Show in sidebar** if needed).
+2. **Open Evohome Planner** in the sidebar (turn on **Show in sidebar** if needed).
 3. **Look at the guard first.** It starts in trial mode: it only shows what it
    would do. Check **Overview → Activity**, then turn trial mode off under
    **Settings**.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.3
+
+- The sidebar item is now called **Evohome Planner**, with the icon
+  `mdi:home-thermometer` (was **Evohome** with a radiator). If the old name
+  stays after the update, turn **Show in sidebar** off and on again.
+
 ## 0.8.2
 
 - Guard: a temperature changed *during* the guard's own override was taken
