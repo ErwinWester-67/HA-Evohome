@@ -71,6 +71,19 @@ class FileTokens(AbstractTokenManager):
                 self.clear_access_token()
         return await super().get_access_token()
 
+    def forget(self) -> None:
+        """Drop both tokens (also the file): the next login uses the password.
+
+        The library only falls back to the password when Honeywell rejects
+        the refresh token with HTTP 400; on another status it would keep
+        trying the same refresh token, also after a restart."""
+        self.clear_access_token()
+        self._refresh_token = ""
+        try:
+            self._path.unlink(missing_ok=True)
+        except OSError as err:
+            _LOGGER.warning("token.json niet verwijderd: %s", err)
+
     async def save_access_token(self) -> None:
         data = {"username": self._client_id, **self._export_access_token()}
         tmp = self._path.with_suffix(".tmp")
@@ -105,11 +118,8 @@ class Evohome:
         on_change: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self.configured = bool(username and password)
-        self._client = (
-            evo.EvohomeClient(FileTokens(username, password, session, data_dir / "token.json"))
-            if self.configured
-            else None
-        )
+        self._tokens = FileTokens(username, password, session, data_dir / "token.json") if self.configured else None
+        self._client = evo.EvohomeClient(self._tokens) if self._tokens else None
         self.backup_dir = data_dir / "backups"
         self.children: dict[str, Child] = {}
         self.location: dict[str, str] = {}
@@ -147,6 +157,19 @@ class Evohome:
             # Do not try again soon: Honeywell may lock the account.
             self.blocked_until = self.now() + timedelta(seconds=BACKOFF_MAX)
             _LOGGER.error("%s", self.error)
+            raise EvohomeUnavailable(self.error) from err
+        except evo.AuthenticationFailedError as err:
+            # Another login error (e.g. the stored refresh token is refused with
+            # 401/403): forget the tokens, so the next try logs in with the
+            # password; wait longer each time, so a Honeywell outage does not
+            # lead to many logins.
+            if self._tokens:
+                self._tokens.forget()
+            status = getattr(err, "status", None)
+            self.error = msg("unreachable", error=f"{type(err).__name__}, HTTP {status}" if status else type(err).__name__)
+            self.blocked_until = self.now() + timedelta(seconds=self._backoff)
+            _LOGGER.warning("%s Tokens vergeten, opnieuw over %s s.", self.error, self._backoff)
+            self._backoff = min(self._backoff * 2, BACKOFF_MAX)
             raise EvohomeUnavailable(self.error) from err
         except (evo.EvohomeError, aiohttp.ClientError, TimeoutError) as err:
             self.error = msg("unreachable", error=type(err).__name__)

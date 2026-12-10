@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.3
+
+- Login: when Honeywell refuses the stored token with an error other than
+  "wrong password" or "too many requests" (shown as
+  `AuthenticationFailedError`), the app forgets the stored tokens, so the
+  next try logs in with the email address and password again. Before, it
+  kept trying the same token, also after a restart. It waits longer after
+  each failure (1 minute up to 30 minutes), and the message shows the HTTP
+  status.
+
 ## 0.10.2
 
 - The web page shows the right version again (it showed 0.8.3 since 0.9.0).
