@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.1
+
+- API: `GET /api/zones` gives per zone `heat_minutes`: the minutes per week
+  above the lowest temperature of its schedule. The weekly schedule card
+  (evohome-cards 0.8.0) puts the most heated zones first. The package has
+  not changed.
+
 ## 0.10.0
 
 - API: `POST /api/schedule/propose_schedules` with

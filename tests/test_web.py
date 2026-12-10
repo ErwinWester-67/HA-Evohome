@@ -20,6 +20,7 @@ try:
     from planner import guard as guard_mod, web as web_mod
     from planner.evohome import Child, Evohome
     from planner.ha import HomeAssistant
+    from planner.period import heat_minutes
     from planner.push import Push
     from planner.store import Store
 except ImportError:  # aiohttp or evohome-async not installed
@@ -189,6 +190,13 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status, 404)
 
     # --- API for Home Assistant scripts ---
+
+    async def test_api_zones_heat_minutes(self):
+        # How long the zone heats per week, from the schedule the app holds.
+        body = await (await self.client.get("/api/zones")).json()
+        minutes = body["zones"][0]["heat_minutes"]
+        self.assertIsInstance(minutes, int)
+        self.assertEqual(minutes, heat_minutes(await self.schedule()))
 
     async def test_api_zones_and_schedule(self):
         body = await (await self.client.get("/api/zones")).json()

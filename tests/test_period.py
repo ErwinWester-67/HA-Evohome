@@ -9,7 +9,9 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "evohome_planner"))
 
 from planner import period  # noqa: E402
-from planner.period import PeriodError, apply_period, parse_days, parse_points, parse_time, set_points  # noqa: E402
+from planner.period import (  # noqa: E402
+    PeriodError, apply_period, heat_minutes, parse_days, parse_points, parse_time, set_points,
+)
 from planner.schedule import DAYS, validate  # noqa: E402
 
 
@@ -115,6 +117,28 @@ class SetPointsTest(unittest.TestCase):
                     [{"time": "24:00", "temperature": 20}], [{"time": "06:00", "temperature": "warm"}], ["x"]):
             with self.assertRaises(PeriodError, msg=repr(bad)):
                 parse_points(bad)
+
+
+class HeatMinutesTest(unittest.TestCase):
+    def test_day_and_night(self):
+        # 06:30-22:00 at 20°, else 15°: 15.5 hours a day above the lowest.
+        self.assertEqual(heat_minutes(WEEK), 7 * 930)
+
+    def test_flat_schedule(self):
+        self.assertEqual(heat_minutes({d: day(("00:00", 15.0)) for d in DAYS}), 0)
+
+    def test_over_midnight(self):
+        # Monday 22:00 at 20° runs on into Tuesday until 02:00.
+        week = {d: [] for d in DAYS}
+        week["monday"] = day(("22:00", 20.0))
+        week["tuesday"] = day(("02:00", 15.0))
+        self.assertEqual(heat_minutes(week), 240)
+
+    def test_unknown(self):
+        self.assertIsNone(heat_minutes(None))
+        self.assertIsNone(heat_minutes({d: [] for d in DAYS}))
+        hot_water = {d: [{"time": "06:00", "state": "on"}] for d in DAYS}
+        self.assertIsNone(heat_minutes(hot_water))
 
 
 if __name__ == "__main__":

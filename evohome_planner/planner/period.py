@@ -199,3 +199,34 @@ def set_points(schedule: Schedule, days: list[str], points: list[dict]) -> Sched
         result[day] = [dict(p) for p in points]
     _keep_mornings(carry_before, result, days)
     return result
+
+
+def heat_minutes(schedule: Any) -> int | None:
+    """Minutes per week above the lowest temperature of the schedule: how long
+    the zone is heated (used to put the most used rooms first). None when the
+    schedule is unknown or has no temperatures (e.g. hot water)."""
+    if not isinstance(schedule, dict):
+        return None
+    try:
+        days = [
+            sorted((_minutes(p["time"]), float(p["temperature"])) for p in schedule.get(day) or [])
+            for day in DAYS
+        ]
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+    temps = [temp for points in days for _, temp in points]
+    if not temps:
+        return None
+    low = min(temps)
+    total = 0
+    for i, points in enumerate(days):
+        # Before the first switchpoint: the last temperature of the day(s) before.
+        value = next((days[(i - back) % 7][-1][1] for back in range(1, 8) if days[(i - back) % 7]), low)
+        start = 0
+        for minute, temp in points:
+            if value > low:
+                total += minute - start
+            value, start = temp, minute
+        if value > low:
+            total += 1440 - start
+    return total

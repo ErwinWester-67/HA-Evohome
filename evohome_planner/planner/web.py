@@ -25,7 +25,7 @@ from .guard import Action, Guard
 from .ha import HomeAssistant
 from .messages import Msg, day_name, describe_points, msg, msg_to_json, pick
 from .options import DURATIONS
-from .period import PeriodError, apply_period, parse_days, parse_points, parse_time, set_points
+from .period import PeriodError, apply_period, heat_minutes, parse_days, parse_points, parse_time, set_points
 from .proposals import Change, Proposals
 from .push import Push
 from .schedule import ScheduleError, validate
@@ -489,13 +489,17 @@ async def api_zones(request: web.Request) -> web.Response:
     guard = request.app[GUARD_KEY]
     store = request.app[STORE_KEY]
     ha = request.app[HA_KEY]
+    children = request.app[EVOHOME_KEY].children
     zones = []
     for z in sorted(guard.zones.values(), key=lambda z: z.name.lower()):
+        child = children.get(z.zone_id)
         zones.append({
             "zone_id": z.zone_id, "name": z.name, "entity_id": z.entity_id,
             "mode": z.mode, "target": z.target, "current": z.current,
             "until": ha.local(z.until).isoformat(timespec="seconds") if z.until else None,
             "choice": store.zone_choice(z.zone_id), "minutes": store.zone_minutes(z.zone_id),
+            # Minutes per week above the zone's lowest temperature (for the order in the card).
+            "heat_minutes": heat_minutes(child.schedule) if child else None,
         })
     names = ", ".join(z["name"] for z in zones)
     return web.json_response({"zones": zones, "message": names})
