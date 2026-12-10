@@ -314,6 +314,47 @@ class WebApiTest(unittest.IsolatedAsyncioTestCase):
             self.assertIn(r.status, (400, 404), body)
             self.assertIn(text, (await r.json())["error"], body)
 
+    async def test_api_propose_schedules(self):
+        evohome = await self.add_children()
+        kitchen = copy.deepcopy(evohome.children["1000001"].schedule)
+        kitchen["monday"] = [{"time": "06:30", "temperature": 21}, {"time": "22:00", "temperature": 15}]
+        hall = copy.deepcopy(evohome.children["1000002"].schedule)
+        hall["sunday"] = [{"time": "00:00", "temperature": 17}, {"time": "09:00", "temperature": 19.5}]
+        same = copy.deepcopy(evohome.children["1000003"].schedule)
+        r = await self.client.post("/api/schedule/propose_schedules", json={"changes": [
+            {"zone": "kitchen", "schedule": kitchen}, {"zone": "1000002", "schedule": hall},
+            {"zone": "Bedroom", "schedule": same}]})
+        self.assertEqual(r.status, 200, await r.text())
+        proposal = await r.json()
+        # Bedroom does not change and is left out.
+        self.assertEqual([c["name"] for c in proposal["changes"]], ["Kitchen", "Hall"])
+        self.assertEqual(sorted(proposal["changes"][1]["days"]), ["sunday"])
+        self.assertEqual(self.device.writes + self.hall.writes, 0)
+        body = await (await self.client.post(f"/api/schedule/apply/{proposal['id']}")).json()
+        self.assertTrue(body["ok"], body)
+        self.assertEqual(evohome.children["1000001"].schedule["monday"][0], {"time": "06:30", "temperature": 21.0})
+        self.assertEqual(evohome.children["1000002"].schedule["sunday"][1], {"time": "09:00", "temperature": 19.5})
+
+    async def test_api_propose_schedules_errors(self):
+        evohome = await self.add_children()
+        good = copy.deepcopy(evohome.children["1000001"].schedule)
+        hot = copy.deepcopy(good)
+        hot["monday"] = [{"time": "06:30", "temperature": 50}]
+        cases = [
+            ({}, "Missing: changes"),
+            ({"changes": []}, "Missing: changes"),
+            ({"changes": "kitchen"}, "Invalid input"),
+            ({"changes": [{"zone": "kitchen"}]}, "Missing: schedule"),
+            ({"changes": [{"zone": "Attic", "schedule": good}]}, 'Zone "Attic" not found'),
+            ({"changes": [{"zone": "Hot water", "schedule": good}]}, "not possible for hot water"),
+            ({"changes": [{"zone": "kitchen", "schedule": hot}]}, "temperature"),
+            ({"changes": [{"zone": "kitchen", "schedule": "x"}]}, ""),
+        ]
+        for body, text in cases:
+            r = await self.client.post("/api/schedule/propose_schedules", json=body)
+            self.assertIn(r.status, (400, 404), body)
+            self.assertIn(text, (await r.json())["error"], body)
+
     def test_activity_survives_a_restart(self):
         path = self.data / "activity.json"
         first = guard_mod.Guard(None, None, activity_path=path)

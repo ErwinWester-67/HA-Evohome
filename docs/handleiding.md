@@ -299,7 +299,8 @@ De stappen staan ook in de app, bij **Instellingen → Scripts**.
 > [evohome-cards](https://github.com/ErwinWester-67/evohome-cards) gebruiken
 > dit package. Voor evohome-cards 0.5.0 (met de dag-editor) download je het
 > package opnieuw vanaf app 0.8.0 en herstart je Home Assistant; voor
-> evohome-cards 0.6.0 (een zone kopiëren) vanaf app 0.9.0. Verschijnen de
+> evohome-cards 0.6.0 (een zone kopiëren) vanaf app 0.9.0; voor evohome-cards
+> 0.7.0 (concepten, zoals op de webpagina) vanaf app 0.10.0. Verschijnen de
 > kaarten niet na een update? Zie "Kaarten verschijnen niet" in de README van
 > evohome-cards; meestal is het de cache van de browser of de app.
 

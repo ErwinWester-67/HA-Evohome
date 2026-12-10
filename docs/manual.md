@@ -287,7 +287,8 @@ The steps are also in the app, under **Settings → Scripts**.
 > [evohome-cards](https://github.com/ErwinWester-67/evohome-cards) use this
 > package. For evohome-cards 0.5.0 (with the day editor) download the package
 > again from app 0.8.0 and restart Home Assistant; for evohome-cards 0.6.0
-> (copying a zone) from app 0.9.0. Cards not showing after an
+> (copying a zone) from app 0.9.0; for evohome-cards 0.7.0 (drafts, as on the
+> web page) from app 0.10.0. Cards not showing after an
 > update? See "Cards do not appear" in the evohome-cards README; usually it is
 > the cache of the browser or the app.
 

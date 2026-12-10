@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0
+
+- API: `POST /api/schedule/propose_schedules` with
+  `{"changes": [{"zone": ..., "schedule": {...}}]}` proposes whole weekly
+  schedules for one or more zones as one proposal, with the same checks as
+  the web page. The package has a new REST command,
+  `evohome_planner_propose_schedules`, for the drafts of the weekly schedule
+  card (evohome-cards 0.7.0): **download the package again** and restart
+  Home Assistant.
+
 ## 0.9.0
 
 - API: `POST /api/schedule/copy` with `{"zone": source, "to": "Hall,Bedroom"}`

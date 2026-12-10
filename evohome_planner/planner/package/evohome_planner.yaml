@@ -84,7 +84,19 @@ rest_command:
       {"zone": {{ zone | default('') | string | tojson }},
        "to": {{ to | default('') | tojson }}}
 
-  # Apply a proposal (id from the answer of propose or copy).
+  # Propose whole weekly schedules for one or more zones (the drafts of the
+  # dashboard card): changes is a list such as
+  #   [{"zone": "Kitchen", "schedule": {"monday": [{"time": "06:30", "temperature": 21}, ...], ...}}]
+  # Writes nothing: apply the answer's id with evohome_planner_apply.
+  evohome_planner_propose_schedules:
+    url: "http://local-evohome-planner:8099/api/schedule/propose_schedules"
+    method: post
+    timeout: 30
+    content_type: "application/json"
+    payload: >-
+      {"changes": {{ changes | default([]) | tojson }}}
+
+  # Apply a proposal (id from the answer of propose, copy or propose_schedules).
   evohome_planner_apply:
     url: "http://local-evohome-planner:8099/api/schedule/apply/{{ proposal_id | default('none') }}"
     method: post

@@ -598,6 +598,25 @@ async def api_schedule_copy(request: web.Request) -> web.Response:
 
 
 @_api
+async def api_schedule_propose_schedules(request: web.Request) -> web.Response:
+    """{"changes": [{"zone", "schedule": {"monday": [{"time", "temperature"}, ...], ...}}]}:
+    whole weekly schedules for one or more zones, as one proposal (the
+    drafts of the dashboard card). Writes nothing."""
+    body = await _body(request)
+    items = _field(body, "changes")
+    if items == []:
+        raise _ApiError(msg("missing_field", field="changes"))
+    if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+        raise _ApiError(msg("invalid_input_detail", detail="changes"))
+    changes = []
+    for item in items:
+        zone_id = _find_zone(request, _field(item, "zone"))
+        _schedule_child(request, zone_id)
+        changes.append(_make_change(request, zone_id, _field(item, "schedule")))
+    return _proposal_answer(request, changes)
+
+
+@_api
 async def api_schedule_apply(request: web.Request) -> web.Response:
     proposals = request.app[PROPOSALS_KEY]
     proposal = proposals.get(request.match_info["proposal_id"])
@@ -707,6 +726,7 @@ def create_app(
     app.router.add_get("/api/schedule/{zone}", api_zone_schedule)
     app.router.add_post("/api/schedule/propose", api_schedule_propose)
     app.router.add_post("/api/schedule/copy", api_schedule_copy)
+    app.router.add_post("/api/schedule/propose_schedules", api_schedule_propose_schedules)
     app.router.add_post("/api/schedule/apply/{proposal_id}", api_schedule_apply)
     app.router.add_post("/api/settings/duration", api_settings_duration)
     return app
