@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2
+
+- The web page shows the right version again (it showed 0.8.3 since 0.9.0).
+  A test now checks that it matches the version of the app.
+
 ## 0.10.1
 
 - API: `GET /api/zones` gives per zone `heat_minutes`: the minutes per week
