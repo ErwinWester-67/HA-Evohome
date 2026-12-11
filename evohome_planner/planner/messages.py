@@ -68,7 +68,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "note_would_reset": "zou terug naar schema zetten",
         # guard: activity
         "act_follows_again": "volgt het schema weer",
-        "act_limit": "al {max} keer gecorrigeerd dit uur; ik wacht",
+        "act_limit": "{max} keer snel na elkaar gecorrigeerd; ik wacht een uur",
         "act_dry_manual": "Proefstand bewaker: handmatige wijziging naar {temp} °C; zou een override van {minutes} zetten (tot {time})",
         "act_dry_permanent": "Proefstand bewaker: permanente wijziging naar {temp} °C; zou een override van {minutes} zetten (tot {time})",
         "act_set_manual": "handmatige wijziging naar {temp} °C; override van {minutes} gezet",
@@ -144,7 +144,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "note_wait": "waiting for confirmation",
         "note_would_reset": "would set back to the schedule",
         "act_follows_again": "follows the schedule again",
-        "act_limit": "corrected {max} times this hour already; waiting",
+        "act_limit": "corrected {max} times in quick succession; waiting an hour",
         "act_dry_manual": "Guard trial mode: manual change to {temp} °C; would set an override of {minutes} (until {time})",
         "act_dry_permanent": "Guard trial mode: permanent change to {temp} °C; would set an override of {minutes} (until {time})",
         "act_set_manual": "manual change to {temp} °C; override of {minutes} set",

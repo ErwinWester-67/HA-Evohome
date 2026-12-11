@@ -73,8 +73,8 @@ class DecideTest(unittest.TestCase):
         self.assertIs(decide(zone(), minutes=None).action, guard.Action.OFF)
 
     def test_limit(self):
-        self.assertIs(decide(zone(), recent=3).action, guard.Action.LIMIT)
-        self.assertIs(decide(zone(), recent=2).action, guard.Action.SET)
+        self.assertIs(decide(zone(), recent=4).action, guard.Action.LIMIT)
+        self.assertIs(decide(zone(), recent=3).action, guard.Action.SET)
 
     # --- temperature changed during our own override (0.8.2) ---------
 
@@ -111,7 +111,7 @@ class DecideTest(unittest.TestCase):
     def test_reset_respects_off_and_limit(self):
         z = zone(target=15.0, schedule_target=15.0)
         self.assertIs(decide(z, minutes=None).action, guard.Action.OFF)
-        self.assertIs(decide(z, recent=3).action, guard.Action.LIMIT)
+        self.assertIs(decide(z, recent=4).action, guard.Action.LIMIT)
 
     # --- end time passed but still reported (0.8.2) -------------------
 
@@ -129,9 +129,43 @@ class DecideTest(unittest.TestCase):
     def test_expired_respects_off_pending_and_limit(self):
         z = zone(until=NOW - timedelta(hours=1))
         self.assertIs(decide(z, minutes=None).action, guard.Action.OFF)
-        self.assertIs(decide(z, recent=3).action, guard.Action.LIMIT)
+        self.assertIs(decide(z, recent=4).action, guard.Action.LIMIT)
         pending = guard.Pending(NOW - timedelta(seconds=30), None)
         self.assertIs(decide(z, pending=pending).action, guard.Action.WAIT)
+
+    # --- the fuse: quick corrections in a run (0.10.4) ------------------
+
+    def _run(self, gaps_minutes):
+        """Corrections at the given gaps; returns the run count before each one."""
+        g = guard.Guard(ha=None, store=None)
+        t, counts = NOW, []
+        for gap in gaps_minutes:
+            t += timedelta(minutes=gap)
+            counts.append(g._recent("1", t))
+            g._corrections["1"].append(t)
+        return g, t, counts
+
+    def test_knob_now_and_then_never_blows_the_fuse(self):
+        # Ten corrections in an afternoon, each after more than 15 quiet minutes.
+        _, _, counts = self._run([0] + [16] * 9)
+        self.assertEqual(max(counts), 0)
+
+    def test_quick_corrections_blow_the_fuse(self):
+        # A fight: every 5 minutes. Before the 5th correction the run is 4.
+        _, _, counts = self._run([0, 5, 5, 5, 5])
+        self.assertEqual(counts, [0, 1, 2, 3, 4])
+        self.assertGreaterEqual(counts[-1], guard.MAX_CORRECTIONS)
+
+    def test_quiet_quarter_starts_a_new_run(self):
+        g, t, _ = self._run([0, 5, 5])
+        self.assertEqual(g._recent("1", t + timedelta(minutes=15)), 3)
+        self.assertEqual(g._recent("1", t + timedelta(minutes=16)), 0)
+
+    def test_blown_fuse_waits_an_hour(self):
+        g, t, _ = self._run([0, 5, 5, 5])
+        self.assertEqual(g._recent("1", t + timedelta(minutes=30)), 4)
+        self.assertEqual(g._recent("1", t + timedelta(minutes=59)), 4)
+        self.assertEqual(g._recent("1", t + timedelta(minutes=61)), 0)
 
     def test_unknown_or_unavailable(self):
         self.assertIs(decide(zone(mode=None)).action, guard.Action.NONE)

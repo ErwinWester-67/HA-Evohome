@@ -51,7 +51,7 @@
   "mode.no_end": "{mode} (no end time)",
 
   "settings.fallback_title": "Guard: falling back to the schedule",
-  "settings.guard_intro": "<p>When someone turns a radiator valve or thermostat, or changes the temperature in the evohome app, that temperature normally stays until the next switchpoint, and with <i>permanent</i> even forever. A room easily stays warm for nothing.</p><p>The <b>guard</b> turns such a manual change into a temporary one: the same temperature, but with an end time. After that the zone follows the schedule again by itself. It recognises its own changes, and steps in at most 3 times per hour per zone.</p>",
+  "settings.guard_intro": "<p>When someone turns a radiator valve or thermostat, or changes the temperature in the evohome app, that temperature normally stays until the next switchpoint, and with <i>permanent</i> even forever. A room easily stays warm for nothing.</p><p>The <b>guard</b> turns such a manual change into a temporary one: the same temperature, but with an end time. After that the zone follows the schedule again by itself. It recognises its own changes. When it has to step in 4 times in quick succession (each within 15 minutes), it leaves that zone alone for an hour.</p>",
   "settings.guard_example": "<b>Example:</b> the schedule has the kitchen at 15°. At 14:00 someone turns the valve to 21°. With a duration of 2 hours the guard adds \"until 16:00\"; at 16:00 the kitchen goes back to 15°.",
   "settings.guard_delay": "The guard sees a change only after a few minutes (Home Assistant fetches the state every 5 minutes); the duration counts from that moment.",
   "settings.per_zone_note": "How long a manual change may stay, per zone. Choose off to leave a zone alone.",

@@ -238,7 +238,10 @@ iemand de radiatorknop naar 21°. Met een duur van 2 uur zet de bewaker er
 - **Blijft een tijdelijke wijziging na de eindtijd hangen** (Honeywell meldt hem
   soms nog terwijl de regelaar het schema al volgt), dan zet de bewaker de
   kamer 10 minuten na de eindtijd terug op het schema.
-- **Veiligheid:** de bewaker grijpt hoogstens 3 keer per uur per zone in.
+- **Veiligheid:** moet de bewaker in een zone 4 keer snel na elkaar ingrijpen
+  (telkens binnen 15 minuten na de vorige keer), dan laat hij die zone een uur
+  met rust. Zo raakt hij nooit in gevecht met iets anders dat steeds een
+  temperatuur zet. Wie af en toe aan de knop draait, merkt hier niets van.
 - **Warm water** wordt niet bewaakt.
 
 ### Een kamer niet bewaken
@@ -386,8 +389,8 @@ Wacht tot ongeveer 6 minuten. Kijk ook of de proefstand uit staat en of de
 zone niet op **uit** staat.
 
 **Kan de bewaker in een lus raken?**
-Nee. Hij herkent zijn eigen wijzigingen, en grijpt hoogstens 3 keer per uur per
-zone in.
+Nee. Hij herkent zijn eigen wijzigingen. En moet hij 4 keer snel na elkaar
+ingrijpen (telkens binnen 15 minuten), dan laat hij de zone een uur met rust.
 
 **Werkt de app zonder internet?**
 Nee. evohome wordt bediend via de online dienst van Honeywell, net als de

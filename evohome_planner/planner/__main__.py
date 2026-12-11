@@ -18,7 +18,7 @@ from .sensors import Sensors
 from .store import Store
 from .web import PORT, create_app
 
-VERSION = "0.10.3"  # same as config.yaml (tests/test_version.py)
+VERSION = "0.10.4"  # same as config.yaml (tests/test_version.py)
 
 
 async def main() -> None:

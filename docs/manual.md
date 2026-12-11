@@ -226,7 +226,11 @@ At 16:00 the kitchen goes back to 15°.
 - **If a temporary change stays after its end time** (Honeywell sometimes
   still reports it while the controller already follows the schedule), the
   guard sets the room back to the schedule 10 minutes after the end time.
-- **Safety:** the guard steps in at most 3 times per hour per zone.
+- **Safety:** when the guard has to step in 4 times in quick succession in a
+  zone (each within 15 minutes of the previous one), it leaves that zone
+  alone for an hour. So it never ends up fighting something else that keeps
+  setting a temperature. Someone who turns the knob now and then never
+  notices this.
 - **Hot water** is not guarded.
 
 ### Leaving a room alone
@@ -372,8 +376,9 @@ Wait up to about 6 minutes. Also check that trial mode is off and that the zone
 is not set to **off**.
 
 **Can the guard get into a loop?**
-No. It recognises its own changes, and steps in at most 3 times per hour per
-zone.
+No. It recognises its own changes. And when it has to step in 4 times in
+quick succession (each within 15 minutes), it leaves the zone alone for an
+hour.
 
 **Does the app work without internet?**
 No. evohome is controlled through Honeywell's online service, just like the

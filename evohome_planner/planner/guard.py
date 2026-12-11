@@ -18,8 +18,11 @@ For each zone:
 
 Loop protection: right after our own call, wait up to 2 minutes for Home
 Assistant to show it, and accept an ``until`` within ±10 minutes of the
-expected end as ours (in case the cloud rounds). At most 3 corrections per
-zone per hour.
+expected end as ours (in case the cloud rounds). A fuse against a fight with
+something else that keeps setting a temperature: corrections of a zone that
+follow each other within 15 minutes form a run; after 4 in a run the guard
+leaves the zone alone for an hour. A person who turns the knob now and then
+never reaches it: after 15 quiet minutes a new run starts.
 
 ``decide`` holds the rules and has no side effects, so it can be tested.
 """
@@ -53,8 +56,9 @@ PENDING_WINDOW = timedelta(minutes=2)
 ADOPT_TOLERANCE = timedelta(minutes=10)
 EXPIRED_GRACE = timedelta(minutes=10)
 TEMP_TOLERANCE = 0.05
-MAX_CORRECTIONS = 3
-CORRECTION_WINDOW = timedelta(hours=1)
+MAX_CORRECTIONS = 4  # corrections in a run before the fuse blows
+QUICK_GAP = timedelta(minutes=15)  # a correction within this of the previous one continues the run
+LIMIT_WAIT = timedelta(hours=1)  # how long the guard waits once the fuse has blown
 CHECK_INTERVAL = 300  # seconds; re-check all zones in case an event was missed
 
 
@@ -269,9 +273,12 @@ class Guard:
             _LOGGER.warning("activity.json niet bewaard: %s", err)
 
     def _recent(self, zone_id: str, now: datetime) -> int:
+        """Corrections in the zone's current run (see the fuse above)."""
         times = self._corrections.setdefault(zone_id, deque())
-        while times and now - times[0] > CORRECTION_WINDOW:
-            times.popleft()
+        if times:
+            quiet = now - times[-1]
+            if quiet > (LIMIT_WAIT if len(times) >= MAX_CORRECTIONS else QUICK_GAP):
+                times.clear()
         return len(times)
 
     async def handle_state_changed(self, data: dict[str, Any]) -> None:

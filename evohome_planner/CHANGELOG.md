@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.4
+
+- Guard: the fuse no longer stops after 3 corrections per hour. It now only
+  blows on a fight: 4 corrections of a zone in quick succession (each within
+  15 minutes of the previous one); then the guard leaves that zone alone for
+  an hour. Someone who turns the knob now and then, even often in a day, no
+  longer runs into it. Log: "corrected 4 times in quick succession; waiting
+  an hour". Evohome Cards 0.9.2 shows this line in Dutch too.
+
 ## 0.10.3
 
 - Login: when Honeywell refuses the stored token with an error other than
